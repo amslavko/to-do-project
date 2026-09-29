@@ -1,0 +1,596 @@
+openapi: 3.0.3
+info:
+  title: Task Manager API
+  description: |
+    Backend API для управления проектами, группами и задачами.
+
+    ## Как пользоваться
+    1. Зарегистрируйся через **POST /api/auth/register** → получишь `token`
+    2. Нажми кнопку **Authorize** справа вверху, вставь токен
+    3. Теперь все защищённые роуты работают
+  version: 1.0.0
+  contact:
+    name: Artem Shumeiko
+
+servers:
+  - url: http://localhost:5000
+    description: Локальный сервер
+
+tags:
+  - name: Auth
+    description: Регистрация и логин
+  - name: Projects
+    description: Проекты и участники
+  - name: Groups
+    description: Группы внутри проектов
+  - name: Tasks
+    description: Задачи и исполнители
+  - name: Comments
+    description: Комментарии к задачам
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ============================ AUTH ============================
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Регистрация нового пользователя
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, email, password]
+              properties:
+                username: { type: string, example: artem }
+                email:    { type: string, example: artem@example.com }
+                password: { type: string, format: password, example: "12345" }
+      responses:
+        "200":
+          description: Успех — возвращает user + token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Логин
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:    { type: string, example: artem@example.com }
+                password: { type: string, format: password, example: "12345" }
+      responses:
+        "200":
+          description: Успех
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ============================ PROJECTS ============================
+  /api/projects/:
+    get:
+      tags: [Projects]
+      summary: Список моих проектов
+      responses:
+        "200":
+          description: Массив проектов
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Project" }
+    post:
+      tags: [Projects]
+      summary: Создать проект
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: "Мой первый проект" }
+      responses:
+        "200":
+          description: Созданный проект
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+
+  /api/projects/{projectId}:
+    get:
+      tags: [Projects]
+      summary: Детали проекта + участники
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Проект с участниками
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/projects/{projectId}/members:
+    post:
+      tags: [Projects]
+      summary: Добавить участника в проект
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+                role_id: { type: string, format: uuid, nullable: true }
+      responses:
+        "200": { description: Участник добавлен }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/projects/{projectId}/invites:
+    post:
+      tags: [Projects]
+      summary: Создать инвайт-токен в проект
+      description: Токен живёт 7 дней.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Токен создан
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InviteResponse" }
+
+  /api/projects/invites/{token}/accept:
+    post:
+      tags: [Projects]
+      summary: Принять инвайт в проект
+      parameters:
+        - $ref: "#/components/parameters/InviteToken"
+      responses:
+        "200": { description: Присоединился }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  # ============================ GROUPS ============================
+  /api/groups/project/{projectId}:
+    get:
+      tags: [Groups]
+      summary: Список групп проекта
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Массив групп
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Group" }
+
+  /api/groups/:
+    post:
+      tags: [Groups]
+      summary: Создать группу в проекте
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project_id, name]
+              properties:
+                project_id: { type: string, format: uuid }
+                name:       { type: string, example: Frontend }
+      responses:
+        "200":
+          description: Созданная группа
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+
+  /api/groups/{groupId}:
+    get:
+      tags: [Groups]
+      summary: Группа + участники
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "200":
+          description: Группа с участниками
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupDetail" }
+
+  /api/groups/{groupId}/members:
+    post:
+      tags: [Groups]
+      summary: Добавить юзера в группу
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+                role:    { type: string, default: member }
+      responses:
+        "200": { description: Добавлен }
+
+  /api/groups/{groupId}/invites:
+    post:
+      tags: [Groups]
+      summary: Инвайт в группу
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "200":
+          description: Токен
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InviteResponse" }
+
+  /api/groups/invites/{token}/accept:
+    post:
+      tags: [Groups]
+      summary: Принять инвайт в группу
+      parameters:
+        - $ref: "#/components/parameters/InviteToken"
+      responses:
+        "200": { description: Присоединился }
+
+  # ============================ TASKS ============================
+  /api/tasks/project/{projectId}:
+    get:
+      tags: [Tasks]
+      summary: Задачи проекта
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - name: group_id
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Массив задач
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Task" }
+
+  /api/tasks/:
+    post:
+      tags: [Tasks]
+      summary: Создать задачу
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project_id, title]
+              properties:
+                project_id:  { type: string, format: uuid }
+                group_id:    { type: string, format: uuid, nullable: true }
+                title:       { type: string, example: "Setup CI" }
+                description: { type: string, nullable: true }
+                status:      { type: string, enum: [todo, in_progress, done], default: todo }
+                priority:    { type: string, enum: [low, medium, high, critical], default: medium }
+                due_at:      { type: string, format: date-time, nullable: true }
+      responses:
+        "200":
+          description: Созданная задача
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+
+  /api/tasks/{taskId}:
+    get:
+      tags: [Tasks]
+      summary: Задача + исполнители + комментарии
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      responses:
+        "200":
+          description: Задача целиком
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Tasks]
+      summary: Обновить задачу (частично)
+      description: "При `status: done` автоматически проставляется `completed_at`."
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:       { type: string }
+                description: { type: string, nullable: true }
+                status:      { type: string, enum: [todo, in_progress, done] }
+                priority:    { type: string, enum: [low, medium, high, critical] }
+                group_id:    { type: string, format: uuid, nullable: true }
+                due_at:      { type: string, format: date-time, nullable: true }
+      responses:
+        "200":
+          description: Обновлённая задача
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+    delete:
+      tags: [Tasks]
+      summary: Удалить задачу
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      responses:
+        "200": { description: Удалено }
+
+  /api/tasks/{taskId}/assignees:
+    post:
+      tags: [Tasks]
+      summary: Назначить исполнителя
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+      responses:
+        "200": { description: Назначен }
+
+  /api/tasks/{taskId}/assignees/{userId}:
+    delete:
+      tags: [Tasks]
+      summary: Снять исполнителя
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Снят }
+
+  # ============================ COMMENTS ============================
+  /api/comments/task/{taskId}:
+    get:
+      tags: [Comments]
+      summary: Комментарии задачи
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      responses:
+        "200":
+          description: Массив комментариев
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Comment" }
+    post:
+      tags: [Comments]
+      summary: Добавить комментарий
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, example: "Отличная задача!" }
+      responses:
+        "200":
+          description: Созданный комментарий
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+
+  /api/comments/{commentId}:
+    delete:
+      tags: [Comments]
+      summary: Удалить свой комментарий
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Удалено }
+
+# ============================ COMPONENTS ============================
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Вставь токен из `/api/auth/register` или `/api/auth/login`
+
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    InviteToken:
+      name: token
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Неверные данные
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Нет или неверный токен
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Не найдено
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Уже существует
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: "Not found" }
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            id:       { type: string, format: uuid }
+            username: { type: string }
+            email:    { type: string }
+        token: { type: string, example: "eyJhbGciOi..." }
+
+    Project:
+      type: object
+      properties:
+        id:         { type: string, format: uuid }
+        name:       { type: string }
+        owner_id:   { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+
+    ProjectDetail:
+      allOf:
+        - $ref: "#/components/schemas/Project"
+        - type: object
+          properties:
+            members:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:      { type: string, format: uuid }
+                  user_id: { type: string, format: uuid }
+                  role_id: { type: string, format: uuid, nullable: true }
+
+    Group:
+      type: object
+      properties:
+        id:         { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        created_by: { type: string, format: uuid }
+        name:       { type: string }
+        created_at: { type: string, format: date-time }
+
+    GroupDetail:
+      allOf:
+        - $ref: "#/components/schemas/Group"
+        - type: object
+          properties:
+            members:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:      { type: string, format: uuid }
+                  user_id: { type: string, format: uuid }
+                  role:    { type: string }
+
+    Task:
+      type: object
+      properties:
+        id:           { type: string, format: uuid }
+        project_id:   { type: string, format: uuid }
+        group_id:     { type: string, format: uuid, nullable: true }
+        created_by:   { type: string, format: uuid }
+        title:        { type: string }
+        description:  { type: string, nullable: true }
+        status:       { type: string, enum: [todo, in_progress, done] }
+        priority:     { type: string, enum: [low, medium, high, critical] }
+        due_at:       { type: string, format: date-time, nullable: true }
+        created_at:   { type: string, format: date-time }
+        completed_at: { type: string, format: date-time, nullable: true }
+
+    TaskDetail:
+      allOf:
+        - $ref: "#/components/schemas/Task"
+        - type: object
+          properties:
+            assignees:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:          { type: string, format: uuid }
+                  user_id:     { type: string, format: uuid }
+                  assigned_at: { type: string, format: date-time }
+            comments:
+              type: array
+              items: { $ref: "#/components/schemas/Comment" }
+
+    Comment:
+      type: object
+      properties:
+        id:         { type: string, format: uuid }
+        task_id:    { type: string, format: uuid }
+        user_id:    { type: string, format: uuid }
+        username:   { type: string }
+        content:    { type: string }
+        created_at: { type: string, format: date-time }
+
+    InviteResponse:
+      type: object
+      properties:
+        token:      { type: string }
+        expires_at: { type: string, format: date-time }

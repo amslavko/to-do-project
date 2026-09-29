@@ -1,12 +1,14 @@
-from flask import Flask
+from flask import Flask, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 from flask_cors import CORS
+from flask_swagger_ui import get_swaggerui_blueprint
 from dotenv import load_dotenv
 import os
 
 load_dotenv()
 
 db = SQLAlchemy()
+
 
 def create_app():
     app = Flask(__name__)
@@ -29,6 +31,22 @@ def create_app():
     app.register_blueprint(groups_bp, url_prefix='/api/groups')
     app.register_blueprint(tasks_bp, url_prefix='/api/tasks')
     app.register_blueprint(comments_bp, url_prefix='/api/comments')
+
+    @app.route('/api/openapi.yaml')
+    def serve_openapi():
+        api_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'api'
+        )
+        return send_from_directory(api_dir, 'openapi.yaml',
+                                   mimetype='text/yaml')
+
+    swagger_bp = get_swaggerui_blueprint(
+        '/docs',
+        '/api/openapi.yaml',
+        config={'app_name': 'Task Manager API'}
+    )
+    app.register_blueprint(swagger_bp, url_prefix='/docs')
 
     with app.app_context():
         from app import models
