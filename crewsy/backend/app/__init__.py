@@ -59,12 +59,12 @@ def create_app():
     # TODO: раскомментировать по мере готовности (groups — шаг 5, Тип 2; tasks/comments — шаг 8)
     from app.auth import auth_bp
     from app.routes.projects import projects_bp
-    # from app.routes.groups import groups_bp
+    from app.routes.groups import groups_bp
     # from app.routes.tasks import tasks_bp
     # from app.routes.comments import comments_bp
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(projects_bp, url_prefix='/api/projects')
-    # app.register_blueprint(groups_bp, url_prefix='/api/groups')
+    app.register_blueprint(groups_bp, url_prefix='/api/groups')
     # app.register_blueprint(tasks_bp, url_prefix='/api/tasks')
     # app.register_blueprint(comments_bp, url_prefix='/api/comments')
 
