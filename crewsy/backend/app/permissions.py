@@ -1,0 +1,169 @@
+"""Система прав: список прав, роли по умолчанию и проверки доступа.
+
+Как это работает (коротко):
+  * У каждой роли есть список прав (строки вроде "task.create").
+  * Роль проекта действует на ВЕСЬ проект, включая все его группы.
+  * Роль группы действует только внутри этой группы.
+  * Итоговые права человека в группе = права его роли в проекте + права его роли в группе.
+  * Любой участник проекта может ПРОСМАТРИВАТЬ проект, группы и задачи (только чтение).
+  * Не участнику проекта мы отвечаем 404, а не 403 — чтобы не раскрывать, что проект существует.
+"""
+import uuid
+
+from flask_jwt_extended import get_jwt_identity
+
+from app import db
+from app.api_utils import ApiError
+from app.models import (
+    User, Project, ProjectMember, ProjectRole,
+    Group, GroupMember, GroupRole,
+)
+
+CREATOR_ROLE_NAME = "Creator"
+
+# Права на уровне проекта (действуют во всех группах проекта)
+PROJECT_PERMISSIONS = [
+    "project.edit", "project.delete",
+    "role.manage", "member.manage", "invite.create",
+    "group.create", "group.edit", "group.delete",
+    "task.create", "task.edit", "task.delete", "task.assign",
+    "task.complete", "comment.write",
+]
+
+# Права на уровне группы (действуют только внутри своей группы)
+GROUP_PERMISSIONS = [
+    "role.manage", "member.manage", "invite.create",
+    "task.create", "task.edit", "task.delete", "task.assign",
+    "task.complete", "comment.write",
+]
+
+_MEMBER_PERMISSIONS = ["task.complete", "comment.write"]
+
+# (имя роли, права) — создаются автоматически вместе с проектом / группой.
+# Команда потом может их переименовать/изменить/удалить (кроме Creator).
+DEFAULT_PROJECT_ROLES = [
+    (CREATOR_ROLE_NAME, PROJECT_PERMISSIONS),
+    ("Admin", [p for p in PROJECT_PERMISSIONS if p != "project.delete"]),
+    ("Member", _MEMBER_PERMISSIONS),
+]
+DEFAULT_GROUP_ROLES = [
+    ("Admin", GROUP_PERMISSIONS),
+    ("Member", _MEMBER_PERMISSIONS),
+]
+
+
+# ---------- роли по умолчанию ----------
+
+def create_default_project_roles(project):
+    """Добавляет проекту роли Creator/Admin/Member. Возвращает {имя: роль}."""
+    roles = {}
+    for name, perms in DEFAULT_PROJECT_ROLES:
+        role = ProjectRole(project=project, name=name, permissions=list(perms))
+        db.session.add(role)
+        roles[name] = role
+    return roles
+
+
+def create_default_group_roles(group):
+    """Добавляет группе роли Admin/Member. Возвращает {имя: роль}."""
+    roles = {}
+    for name, perms in DEFAULT_GROUP_ROLES:
+        role = GroupRole(group=group, name=name, permissions=list(perms))
+        db.session.add(role)
+        roles[name] = role
+    return roles
+
+
+# ---------- кто делает запрос ----------
+
+def current_user():
+    """Пользователь из JWT-токена. Вызывать только в роутах с @jwt_required()."""
+    try:
+        user_id = uuid.UUID(get_jwt_identity())
+    except (TypeError, ValueError):
+        raise ApiError("Invalid token", 401)
+    user = db.session.get(User, user_id)
+    if user is None:
+        raise ApiError("User not found", 401)
+    return user
+
+
+# ---------- проверки на уровне проекта ----------
+
+def role_permissions(role):
+    return set(role.permissions or [])
+
+
+def require_project_member(project_id):
+    """Любой участник проекта. Возвращает (user, project, project_member)."""
+    user = current_user()
+    project = db.session.get(Project, project_id)
+    member = None
+    if project is not None:
+        member = ProjectMember.query.filter_by(
+            project_id=project_id, user_id=user.id).first()
+    if project is None or member is None:
+        raise ApiError("Project not found", 404)
+    return user, project, member
+
+
+def require_project_permission(project_id, permission):
+    """Участник проекта с нужным правом. Возвращает (user, project, project_member)."""
+    user, project, member = require_project_member(project_id)
+    if permission not in role_permissions(member.role):
+        raise ApiError(f"Forbidden: '{permission}' permission required", 403)
+    return user, project, member
+
+
+# ---------- проверки на уровне группы ----------
+
+def require_group_access(group_id):
+    """Любой участник ПРОЕКТА, которому принадлежит группа (просмотр).
+    Возвращает (user, group, project_member)."""
+    user = current_user()
+    group = db.session.get(Group, group_id)
+    member = None
+    if group is not None:
+        member = ProjectMember.query.filter_by(
+            project_id=group.project_id, user_id=user.id).first()
+    if group is None or member is None:
+        raise ApiError("Group not found", 404)
+    return user, group, member
+
+
+def effective_group_permissions(group, user, project_member):
+    """Права проекта + права роли в группе (если человек состоит в группе)."""
+    perms = role_permissions(project_member.role)
+    group_member = GroupMember.query.filter_by(
+        group_id=group.id, user_id=user.id).first()
+    if group_member is not None:
+        perms |= role_permissions(group_member.role)
+    return perms
+
+
+def require_group_permission(group_id, permission):
+    """Участник проекта, у которого в этой группе есть нужное право.
+    Возвращает (user, group, effective_permissions)."""
+    user, group, project_member = require_group_access(group_id)
+    perms = effective_group_permissions(group, user, project_member)
+    if permission not in perms:
+        raise ApiError(f"Forbidden: '{permission}' permission required", 403)
+    return user, group, perms
+
+
+# ---------- защита от повышения прав ----------
+
+def ensure_can_grant(actor_permissions, requested_permissions,
+                     message="You can't grant permissions you don't have"):
+    """Нельзя выдать (или трогать) права, которых нет у тебя самого.
+    Иначе человек с правом role.manage мог бы создать роль со всеми правами
+    и назначить её себе."""
+    missing = set(requested_permissions) - set(actor_permissions)
+    if missing:
+        raise ApiError(message, 403, missing=sorted(missing))
+
+
+def ordered(requested, allowed):
+    """Убирает дубли и приводит права к порядку из списка allowed."""
+    wanted = set(requested)
+    return [p for p in allowed if p in wanted]
