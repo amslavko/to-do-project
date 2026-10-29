@@ -41,7 +41,7 @@ services:
       context: ./frontend
     restart: unless-stopped
     environment:
-      VITE_API_URL: http://localhost:5000
+      BACKEND_URL: http://backend:5000
     volumes:
       - ./frontend:/app
       - /app/node_modules
