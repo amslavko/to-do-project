@@ -17,7 +17,7 @@ export default function AuthPage({ onAuthenticated }) {
     event.preventDefault(); setError(''); setBusy(true);
     try {
       const result = registering
-        ? await authApi.register({ name: name.trim(), email: email.trim(), password })
+        ? await authApi.register({ username: name.trim(), email: email.trim(), password })
         : await authApi.login({ email: email.trim(), password });
       const token = result?.access_token || result?.token;
       if (!token) throw new Error(t('Serwer nie zwrócił tokenu dostępu.'));
