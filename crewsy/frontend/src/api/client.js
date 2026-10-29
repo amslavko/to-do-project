@@ -1,7 +1,9 @@
-const base = '/api/v1';
+// The Flask application currently registers its blueprints below /api/*.
+const base = import.meta.env.VITE_API_BASE_URL || '/api';
+const TOKEN_KEY = 'crewsy_token';
 
 async function request(path, options = {}) {
-  const token = localStorage.getItem('crewsy_token');
+  const token = localStorage.getItem(TOKEN_KEY);
   const res = await fetch(`${base}${path}`, {
     ...options,
     headers: {
@@ -13,7 +15,11 @@ async function request(path, options = {}) {
 
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data?.error?.message || `Request failed: ${res.status}`);
+    throw new Error(
+      (typeof data?.error === 'string' ? data.error : data?.error?.message) ||
+        data?.message ||
+        `Request failed: ${res.status}`,
+    );
   }
 
   if (res.status === 204) return null;
@@ -32,7 +38,9 @@ export const api = {
 export const auth = {
   register: (body) => api.post('/auth/register', body),
   login: (body) => api.post('/auth/login', body),
-  me: () => api.get('/users/me'),
+  saveToken: (token) => localStorage.setItem(TOKEN_KEY, token),
+  clearToken: () => localStorage.removeItem(TOKEN_KEY),
+  token: () => localStorage.getItem(TOKEN_KEY),
 };
 
 export const projects = {
