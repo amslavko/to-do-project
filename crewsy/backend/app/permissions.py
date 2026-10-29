@@ -37,18 +37,21 @@ GROUP_PERMISSIONS = [
     "task.complete", "comment.write",
 ]
 
-_MEMBER_PERMISSIONS = ["task.complete", "comment.write"]
+# Участник ГРУППЫ по умолчанию может отмечать задачи и писать комментарии — но только в своей группе.
+_GROUP_MEMBER_PERMISSIONS = ["task.complete", "comment.write"]
 
 # (имя роли, права) — создаются автоматически вместе с проектом / группой.
 # Команда потом может их переименовать/изменить/удалить (кроме Creator).
 DEFAULT_PROJECT_ROLES = [
     (CREATOR_ROLE_NAME, PROJECT_PERMISSIONS),
     ("Admin", [p for p in PROJECT_PERMISSIONS if p != "project.delete"]),
-    ("Member", _MEMBER_PERMISSIONS),
+    # Участник ПРОЕКТА по умолчанию только смотрит (прав нет). Права проекта действуют
+    # во ВСЕХ группах, поэтому рабочие права человек получает ролью в своей группе.
+    ("Member", []),
 ]
 DEFAULT_GROUP_ROLES = [
     ("Admin", GROUP_PERMISSIONS),
-    ("Member", _MEMBER_PERMISSIONS),
+    ("Member", _GROUP_MEMBER_PERMISSIONS),
 ]
 
 
