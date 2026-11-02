@@ -6,6 +6,7 @@
   * Роль группы действует только внутри этой группы.
   * Итоговые права человека в группе = права его роли в проекте + права его роли в группе.
   * Любой участник проекта может ПРОСМАТРИВАТЬ проект, группы и задачи (только чтение).
+  * Права на задачу = права в проекте + права в группе задачи (если задача в группе и человек в ней состоит).
   * Не участнику проекта мы отвечаем 404, а не 403 — чтобы не раскрывать, что проект существует.
 """
 import uuid
@@ -16,7 +17,7 @@ from app import db
 from app.api_utils import ApiError
 from app.models import (
     User, Project, ProjectMember, ProjectRole,
-    Group, GroupMember, GroupRole,
+    Group, GroupMember, GroupRole, Task,
 )
 
 CREATOR_ROLE_NAME = "Creator"
@@ -152,6 +153,45 @@ def require_group_permission(group_id, permission):
     if permission not in perms:
         raise ApiError(f"Forbidden: '{permission}' permission required", 403)
     return user, group, perms
+
+
+# ---------- проверки на уровне задачи ----------
+
+def effective_task_permissions(task, user, project_member):
+    """Все права человека применительно к задаче:
+    права его роли в проекте + (если задача лежит в группе и он в ней состоит) права роли в группе.
+    Для задачи без группы работают только права проекта."""
+    perms = role_permissions(project_member.role)
+    if task.group_id is not None:
+        group_member = GroupMember.query.filter_by(
+            group_id=task.group_id, user_id=user.id).first()
+        if group_member is not None:
+            perms |= role_permissions(group_member.role)
+    return perms
+
+
+def require_task_access(task_id):
+    """Любой участник проекта, которому принадлежит задача (просмотр).
+    Возвращает (user, task, project_member). Не участнику — 404."""
+    user = current_user()
+    task = db.session.get(Task, task_id)
+    member = None
+    if task is not None:
+        member = ProjectMember.query.filter_by(
+            project_id=task.project_id, user_id=user.id).first()
+    if task is None or member is None:
+        raise ApiError("Task not found", 404)
+    return user, task, member
+
+
+def require_task_permission(task_id, permission):
+    """Участник проекта, у которого для ЭТОЙ задачи есть нужное право.
+    Возвращает (user, task, effective_permissions)."""
+    user, task, member = require_task_access(task_id)
+    perms = effective_task_permissions(task, user, member)
+    if permission not in perms:
+        raise ApiError(f"Forbidden: '{permission}' permission required", 403)
+    return user, task, perms
 
 
 # ---------- защита от повышения прав ----------

@@ -34,3 +34,18 @@ def clean_name(value):
     if not value:
         raise ApiError("Name must not be empty", 400)
     return value
+
+
+def int_arg(name, default, minimum, maximum):
+    """Целое число из строки запроса (?page=2&limit=50) с границами.
+    Нет параметра -> default; не число или вне границ -> ApiError 400."""
+    raw = request.args.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ApiError(f"Invalid '{name}': must be an integer", 400)
+    if not minimum <= value <= maximum:
+        raise ApiError(f"Invalid '{name}': must be between {minimum} and {maximum}", 400)
+    return value
