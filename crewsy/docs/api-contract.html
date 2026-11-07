@@ -69,7 +69,7 @@ th{color:var(--mu);font-weight:500}
 <h1>CREWSY <span>API</span></h1>
 <p class="lead" data-k="lead"></p>
 <div class="stats"><div class="st"><b id="n1"></b><span data-k="s1"></span></div><div class="st"><b id="n2"></b><span data-k="s2"></span></div><div class="st"><b>11</b><span data-k="s3"></span></div></div>
-<div class="meta"><code>Base URL: /api/v1</code><code>JSON / UTF-8</code><code>Auth: JWT Bearer</code><code>ID: uuid</code><code data-k="time"></code></div>
+<div class="meta"><code>Base URL: /api</code><code>JSON / UTF-8</code><code>Auth: JWT Bearer</code><code>ID: uuid</code><code data-k="time"></code></div>
 <nav id="nav"></nav>
 <div class="grid">
 <div class="box"><b data-k="c1t"></b><span data-k="c1"></span></div>
@@ -79,7 +79,7 @@ th{color:var(--mu);font-weight:500}
 </div>
 <div class="box">
 <b data-k="errt"></b>
-<pre>{ "error": { "code": "validation_error", "message": "title is required", "fields": { "title": "required" } } }</pre>
+<pre>{ "error": "текст" }   // 400: + "details": {...}   // 403 при выдаче прав: + "missing": [...]</pre>
 <div class="tw"><table id="errs"></table></div>
 <p class="mu" style="margin-top:12px" data-k="pag"></p>
 <p class="mu" data-k="perm"></p>
@@ -98,16 +98,25 @@ c3t:["Priorytety","Приоритеты"],
 c4t:["Kategorie","Категории"],c4:["Kategoryzacja zadań = <b>grupy</b> (<code>group_id</code>). Zadanie bez grupy należy do całego projektu.","Категоризация задач = <b>группы</b> (<code>group_id</code>). Задача без группы относится ко всему проекту."],
 errt:["Format błędu","Формат ошибки"],
 eh:[["Kiedy","Когда"]],
-pag:["Listy: <code>?page=1&amp;limit=20</code> → <code>{ \"items\": [...], \"page\": 1, \"limit\": 20, \"total\": 57 }</code>","Списки: <code>?page=1&amp;limit=20</code> → <code>{ \"items\": [...], \"page\": 1, \"limit\": 20, \"total\": 57 }</code>"],
-perm:["Uprawnienia roli (<code>project_roles.permissions</code>, tablica stringów): <code>task.create</code>, <code>task.edit</code>, <code>task.delete</code>, <code>group.manage</code>, <code>member.manage</code>, <code>invite.create</code>. Właściciel projektu zawsze ma wszystkie uprawnienia.","Права роли (<code>project_roles.permissions</code>, массив строк): <code>task.create</code>, <code>task.edit</code>, <code>task.delete</code>, <code>group.manage</code>, <code>member.manage</code>, <code>invite.create</code>. Владелец проекта всегда имеет все права."],
+pag:["Wszystkie endpointy wymagają <code>Authorization: Bearer</code>. Tworzenie (POST) → <b>201</b>, usuwanie → <b>200</b> <code>{ \"deleted\": true }</code>. Brak uczestnictwa w projekcie/grupie → <b>404</b> (nie 403). Zły UUID w ścieżce → 404. Ukośnik na końcu ścieżki nie ma znaczenia. Listy projektów, ról i zaproszeń to zwykła tablica, paginacja <code>?page&amp;limit</code> tylko tam, gdzie opisano.","Все эндпоинты требуют <code>Authorization: Bearer</code>. Создание (POST) → <b>201</b>, удаление → <b>200</b> <code>{ \"deleted\": true }</code>. Не участник проекта/группы → <b>404</b> (не 403). Неправильный UUID в пути → 404. Слэш в конце пути не важен. Списки проектов, ролей и приглашений — простой массив, пагинация <code>?page&amp;limit</code> только там, где указано."],
+perm:["Uprawnienia (tablica stringów w <code>permissions</code>): <code>project.edit</code>, <code>project.delete</code>, <code>group.create</code>, <code>group.edit</code>, <code>group.delete</code>, <code>role.manage</code>, <code>member.manage</code>, <code>invite.create</code>, <code>task.create</code>, <code>task.edit</code>, <code>task.delete</code>, <code>task.assign</code>, <code>task.complete</code>, <code>comment.write</code>. Uprawnienia roli projektu działają we wszystkich grupach projektu, roli grupy — tylko w swojej grupie. Przeglądać projekt, grupy i zadania może każdy uczestnik.","Права (массив строк в <code>permissions</code>): <code>project.edit</code>, <code>project.delete</code>, <code>group.create</code>, <code>group.edit</code>, <code>group.delete</code>, <code>role.manage</code>, <code>member.manage</code>, <code>invite.create</code>, <code>task.create</code>, <code>task.edit</code>, <code>task.delete</code>, <code>task.assign</code>, <code>task.complete</code>, <code>comment.write</code>. Права роли проекта действуют во всех группах проекта, права роли группы — только в своей группе. Смотреть проект, группы и задачи может любой участник."],
 rq:["Treść żądania","Тело запроса"],rs:["Odpowiedź","Ответ"],qp:["Parametry zapytania","Query-параметры"]};
-const ER=[["400","validation_error",["Nieprawidłowe dane żądania","Неверные данные запроса"]],["401","unauthorized",["Brak tokenu lub token wygasł","Нет токена или он просрочен"]],["403","forbidden",["Nie jesteś uczestnikiem / brak uprawnienia w roli","Не участник проекта / нет права в роли"]],["404","not_found",["Nie znaleziono obiektu","Объект не найден"]],["409","conflict",["Duplikat (email, uczestnik już w projekcie)","Дубликат (email, участник уже в проекте)"]],["410","invite_expired",["Zaproszenie użyte lub wygasłe","Приглашение использовано или просрочено"]]];
+const ER=[["400","details",["Nieprawidłowe dane (details); token użyty/wygasły; zapraszający nie ma już prawa","Неверные данные (details); токен использован/просрочен; пригласивший больше не вправе"]],["401","—",["Brak tokenu autoryzacji","Нет токена авторизации"]],["403","missing",["Brak uprawnienia; rola Creator; nadajesz uprawnienia, których nie masz (missing)","Нет права; роль Creator; выдаёшь права, которых нет у тебя (missing)"]],["404","—",["Nie znaleziono obiektu, zły UUID lub nie jesteś uczestnikiem","Объект не найден, неверный UUID или ты не участник"]],["409","—",["Nazwa roli zajęta; rola przypisana uczestnikom; już jesteś uczestnikiem; brak roli Member","Имя роли занято; роль назначена людям; уже участник; нет роли Member"]]];
 const AC={pub:["publiczny","публичный"],tok:["token","токен"],mem:["uczestnik","участник"],own:["właściciel","владелец"],lead:["lider grupy","лидер группы"],author:["autor lub właściciel","автор или владелец"],mmself:["member.manage lub sam","member.manage или сам"],leadself:["lider lub sam","лидер или сам"]};
 const U={id:"uuid",username:"anna",email:"anna@mail.com"};
 const T={id:"uuid",project_id:"uuid",group_id:"uuid | null",created_by:"uuid",title:"Zaimplementować logowanie",description:"...",status:"todo",priority:"high",due_at:"2026-11-01T12:00:00Z",created_at:"...",completed_at:null,assignees:[{user_id:"uuid",username:"anna"}]};
-const P={id:"uuid",owner_id:"uuid",name:"CREWSY",created_at:"..."};
+const P={id:"uuid",name:"CREWSY",owner_id:"uuid",created_at:"..."};
 const G={id:"uuid",project_id:"uuid",created_by:"uuid",name:"Backend",created_at:"..."};
-const R={id:"uuid",project_id:"uuid",name:"Editor",permissions:["task.create","task.edit"]};
+const R={id:"uuid",name:"Editor",permissions:["task.create","task.edit"],created_at:"..."};
+const M={id:"uuid",user_id:"uuid",username:"anna",role_id:"uuid",role_name:"Editor",joined_at:"..."};
+const PD={...P,members:[M],my_role:"Editor",my_permissions:["task.create","task.edit"],is_owner:false};
+const DEL={deleted:true};
+const IV={id:"uuid",role_id:"uuid",role_name:"Member",invited_by:"uuid",invited_by_username:"anna",expires_at:"...",created_at:"..."};
+const IVT={...IV,token:"string"};
+const IVPP={type:"project",project_id:"uuid",project_name:"CREWSY",role_name:"Member",invited_by_username:"anna",expires_at:"...",already_member:false};
+const IVPG={type:"group",project_id:"uuid",project_name:"CREWSY",group_id:"uuid",group_name:"Backend",role_name:"Member",invited_by_username:"anna",expires_at:"...",already_member:false,will_join_project:true};
+const IVAP={project_id:"uuid",project_name:"CREWSY",role_id:"uuid",role_name:"Member"};
+const IVAG={project_id:"uuid",group_id:"uuid",group_name:"Backend",role_id:"uuid",role_name:"Member",joined_project:true};
 const PM={id:"uuid",user:{id:"uuid",username:"anna"},role:{id:"uuid",name:"Editor"},joined_at:"..."};
 const GM={id:"uuid",user:{id:"uuid",username:"anna"},role:"member",joined_at:"..."};
 const INV={token:"string",expires_at:"..."};
@@ -120,20 +129,20 @@ const S=[
 ["POST","/auth/register","pub",["Rejestracja","Регистрация"],{username:"anna",email:"anna@mail.com",password:"min 8"},{user:U,access_token:"jwt",expires_in:3600}],
 ["POST","/auth/login","pub",["Logowanie przez email i hasło","Вход по email и паролю"],{email:"anna@mail.com",password:"..."},{user:U,access_token:"jwt",expires_in:3600}],
 ["GET","/users/me","tok",["Aktualny użytkownik","Текущий пользователь"],null,U]]},
-{id:"projects",t:["Projekty","Проекты"],d:["tabela projects · właściciel automatycznie dostaje wszystkie uprawnienia","таблица projects · владелец автоматически получает все права"],e:[
-["GET","/projects","tok",["Projekty, w których jestem właścicielem lub uczestnikiem","Проекты, где я владелец или участник"],null,L(P)],
-["POST","/projects","tok",["Utwórz projekt (zostaję jego owner_id)","Создать проект (я становлюсь owner_id)"],{name:"CREWSY"},P],
-["GET","/projects/{project_id}","mem",["Jeden projekt","Один проект"],null,P],
-["PATCH","/projects/{project_id}","own",["Zmień nazwę","Переименовать"],{name:"Nowa nazwa"},P],
-["DELETE","/projects/{project_id}","own",["Usuń projekt razem z zawartością","Удалить проект со всем содержимым"],null,N]]},
-{id:"members",t:["Uczestnicy i role projektu","Участники и роли проекта"],d:["tabele project_members, project_roles","таблицы project_members, project_roles"],e:[
-["GET","/projects/{project_id}/members","mem",["Lista uczestników","Список участников"],null,L(PM)],
-["PATCH","/projects/{project_id}/members/{user_id}","member.manage",["Zmień rolę uczestnika","Сменить роль участника"],{role_id:"uuid"},PM],
-["DELETE","/projects/{project_id}/members/{user_id}","mmself",["Usuń uczestnika / opuść projekt","Удалить участника / выйти из проекта"],null,N],
-["GET","/projects/{project_id}/roles","mem",["Role projektu","Роли проекта"],null,L(R)],
-["POST","/projects/{project_id}/roles","member.manage",["Utwórz rolę","Создать роль"],{name:"Editor",permissions:["task.create","task.edit"]},R],
-["PATCH","/projects/{project_id}/roles/{role_id}","member.manage",["Zmień nazwę lub uprawnienia","Изменить название или права"],{permissions:["task.create"]},R],
-["DELETE","/projects/{project_id}/roles/{role_id}","member.manage",["Usuń rolę (409, jeśli jest przypisana uczestnikom)","Удалить роль (409, если назначена участникам)"],null,N]]},
+{id:"projects",t:["Projekty","Проекты"],d:["tabela projects · twórca dostaje rolę Creator, role Admin i Member tworzone automatycznie","таблица projects · создатель получает роль Creator, роли Admin и Member создаются автоматически"],e:[
+["GET","/projects/permissions","tok",["Słownik uprawnień (project i group)","Справочник прав (project и group)"],null,{project:["project.edit","project.delete","..."],group:["role.manage","task.create","..."]}],
+["GET","/projects","tok",["Projekty, w których jestem uczestnikiem","Проекты, где я участник"],null,[P]],
+["POST","/projects","tok",["Utwórz projekt → 201. Tworzy role Creator/Admin/Member, autor = Creator","Создать проект → 201. Создаёт роли Creator/Admin/Member, автор = Creator"],{name:"CREWSY"},P],
+["GET","/projects/{project_id}","mem",["Projekt z uczestnikami, moją rolą i uprawnieniami (frontend pokazuje przyciski wg my_permissions)","Проект с участниками, моей ролью и правами (фронтенд показывает кнопки по my_permissions)"],null,PD],
+["PATCH","/projects/{project_id}","project.edit",["Zmień nazwę","Переименовать"],{name:"Nowa nazwa"},P],
+["DELETE","/projects/{project_id}","project.delete",["Usuń projekt razem z zawartością → 200","Удалить проект со всем содержимым → 200"],null,DEL]]},
+{id:"members",t:["Uczestnicy i role projektu","Участники и роли проекта"],d:["tabele project_members, project_roles · do projektu wchodzi się tylko przez zaproszenie","таблицы project_members, project_roles · в проект попадают только по приглашению"],e:[
+["PATCH","/projects/{project_id}/members/{user_id}","member.manage",["Zmień rolę uczestnika (403: rola Creator, twórca projektu, uczestnik z większymi uprawnieniami)","Сменить роль участника (403: роль Creator, создатель проекта, участник с большими правами)"],{role_id:"uuid"},M],
+["DELETE","/projects/{project_id}/members/{user_id}","mmself",["Usuń uczestnika / opuść projekt → 200. Twórcy nie można wyrzucić","Удалить участника / выйти из проекта → 200. Создателя исключить нельзя"],null,DEL],
+["GET","/projects/{project_id}/roles","mem",["Role projektu","Роли проекта"],null,[R]],
+["POST","/projects/{project_id}/roles","role.manage",["Utwórz rolę → 201. 403 + missing, jeśli nadajesz uprawnienia, których nie masz; 409 — nazwa zajęta","Создать роль → 201. 403 + missing, если выдаёшь права, которых нет у тебя; 409 — имя занято"],{name:"Editor",permissions:["task.create","task.edit"]},R],
+["PATCH","/projects/{project_id}/roles/{role_id}","role.manage",["Zmień nazwę lub uprawnienia (roli Creator zmieniać nie można)","Изменить название или права (роль Creator менять нельзя)"],{name:"Editor",permissions:["task.create"]},R],
+["DELETE","/projects/{project_id}/roles/{role_id}","role.manage",["Usuń rolę → 200. 409, jeśli jest przypisana uczestnikom","Удалить роль → 200. 409, если назначена участникам"],null,DEL]]},
 {id:"groups",t:["Grupy","Группы"],d:["tabele groups, group_members · grupa = kategoria zadań","таблицы groups, group_members · группа = категория задач"],e:[
 ["GET","/projects/{project_id}/groups","mem",["Grupy projektu","Группы проекта"],null,L(G)],
 ["POST","/projects/{project_id}/groups","group.manage",["Utwórz grupę (twórca zostaje liderem)","Создать группу (создатель становится лидером)"],{name:"Backend"},G],
@@ -142,11 +151,17 @@ const S=[
 ["GET","/groups/{group_id}/members","mem",["Uczestnicy grupy","Участники группы"],null,L(GM)],
 ["PATCH","/groups/{group_id}/members/{user_id}","lead",["Zmień rolę w grupie (member | leader)","Сменить роль в группе (member | leader)"],{role:"leader"},GM],
 ["DELETE","/groups/{group_id}/members/{user_id}","leadself",["Usuń z grupy / opuść grupę","Убрать из группы / выйти"],null,N]]},
-{id:"invites",t:["Zaproszenia","Приглашения"],d:["tabele project_invites, group_invites · token jednorazowy, ma expires_at","таблицы project_invites, group_invites · токен одноразовый, есть expires_at"],e:[
-["POST","/projects/{project_id}/invites","invite.create",["Utwórz link zaproszenia do projektu","Создать ссылку-приглашение в проект"],{expires_in_hours:48},{...INV,project_id:"uuid",invited_by:"uuid"}],
-["POST","/projects/join","tok",["Przyjmij zaproszenie, is_used → true","Принять приглашение, is_used → true"],{token:"string"},PM],
-["POST","/groups/{group_id}/invites","lead",["Utwórz zaproszenie do grupy (zapraszany jest już w projekcie)","Создать приглашение в группу (приглашённый уже в проекте)"],{expires_in_hours:48},{...INV,group_id:"uuid",invited_by:"uuid"}],
-["POST","/groups/join","tok",["Przyjmij zaproszenie do grupy","Принять приглашение в группу"],{token:"string"},GM]]},
+{id:"invites",t:["Zaproszenia","Приглашения"],d:["tabele project_invites, group_invites · jednorazowe, ważne 7 dni · linki: /invite/project/<token> i /invite/group/<token>","таблицы project_invites, group_invites · одноразовые, живут 7 дней · ссылки: /invite/project/<token> и /invite/group/<token>"],e:[
+["POST","/projects/{project_id}/invites","invite.create",["Utwórz zaproszenie → 201. Token tylko w tej odpowiedzi. Bez role_id — rola Member. 403 + missing: rola Creator lub uprawnienia wyższe niż twoje","Создать приглашение → 201. Токен приходит только в этом ответе. Без role_id — роль Member. 403 + missing: роль Creator или права выше твоих"],{role_id:"uuid (opcjonalne / необязательно)"},IVT],
+["GET","/projects/{project_id}/invites","invite.create",["Aktywne zaproszenia (bez tokenów)","Действующие приглашения (без токенов)"],null,[IV]],
+["DELETE","/projects/{project_id}/invites/{invite_id}","invite.create",["Odwołaj zaproszenie → 200, link przestaje działać","Отозвать приглашение → 200, ссылка перестаёт работать"],null,DEL],
+["GET","/projects/invites/{token}","tok",["Podgląd zaproszenia do projektu","Превью приглашения в проект"],null,IVPP],
+["POST","/projects/invites/{token}/accept","tok",["Przyjmij zaproszenie. 400 — użyte/wygasłe/zapraszający nie ma już prawa; 409 — już jesteś uczestnikiem (link nie wygasa) lub brak roli Member","Принять приглашение. 400 — использовано/просрочено/пригласивший больше не вправе; 409 — уже участник (ссылка не сгорает) или нет роли Member"],null,IVAP],
+["POST","/groups/{group_id}/invites","invite.create",["Utwórz zaproszenie do grupy → 201 (uprawnienie w grupie lub w projekcie). role_id — rola grupy, domyślnie Member","Создать приглашение в группу → 201 (право в группе или в проекте). role_id — роль группы, по умолчанию Member"],{role_id:"uuid (opcjonalne / необязательно)"},IVT],
+["GET","/groups/{group_id}/invites","invite.create",["Aktywne zaproszenia do grupy (bez tokenów)","Действующие приглашения в группу (без токенов)"],null,[IV]],
+["DELETE","/groups/{group_id}/invites/{invite_id}","invite.create",["Odwołaj zaproszenie do grupy → 200","Отозвать приглашение в группу → 200"],null,DEL],
+["GET","/groups/invites/{token}","tok",["Podgląd zaproszenia do grupy (will_join_project: true — osoba zostanie dodana też do projektu)","Превью приглашения в группу (will_join_project: true — человек будет добавлен и в проект)"],null,IVPG],
+["POST","/groups/invites/{token}/accept","tok",["Przyjmij zaproszenie do grupy. Jeśli nie ma cię w projekcie — dostajesz tam rolę Member. 409, gdy w projekcie nie ma roli Member","Принять приглашение в группу. Если тебя нет в проекте — получишь там роль Member. 409, если в проекте нет роли Member"],null,IVAG]]},
 {id:"tasks",t:["Zadania","Задачи"],d:["Faza 2 · REST API — zadania, filtry, statusy · Faza 3 · Filtry, wyszukiwanie, priorytety","Faza 2 · REST API — zadania, filtry, statusy · Faza 3 · Filtry, wyszukiwanie, priorytety"],e:[
 ["GET","/projects/{project_id}/tasks","mem",["Lista zadań z filtrami i wyszukiwaniem. Dane dla tablicy i listy","Список задач с фильтрами и поиском. Данные для доски и списка"],null,L(T),[
 ["status",["todo | in_progress | done (można kilka po przecinku)","todo | in_progress | done (можно несколько через запятую)"]],
