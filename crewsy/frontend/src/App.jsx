@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Layout from './components/Layout';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
@@ -8,19 +8,22 @@ import MembersPage from './pages/MembersPage';
 import GroupsPage from './pages/GroupsPage';
 import AuthPage from './pages/AuthPage';
 import TaskModal from './components/TaskModal';
-import { auth } from './api/client';
-import { mockProject, mockTasks, mockGroups, mockMembers } from './api/mock';
+import { useLanguage } from './i18n/LanguageContext';
+import { auth, tasks as taskApi } from './api/client';
+import { mockProject, mockGroups, mockMembers } from './api/mock';
 import { getInitials, makeId, readLocal, writeLocal } from './api/localStore';
 
-const seedTasks = mockTasks.map((task) => ({ ...task, projectId: mockProject.id }));
-const seedGroups = mockGroups.map((group) => ({ ...group, projectId: mockProject.id }));
+const seedGroups = mockGroups.map((group) => ({ ...group, projectId: group.project_id }));
 const seedMembers = mockMembers.map((member) => ({ ...member, projectId: mockProject.id }));
 
 export default function App() {
+  const { t } = useLanguage();
   const [page, setPage] = useState('overview');
   const [projects, setProjects] = useState(() => readLocal('crewsy_projects', [mockProject]));
   const [projectId, setProjectId] = useState(() => readLocal('crewsy_active_project', mockProject.id));
-  const [tasks, setTasks] = useState(() => readLocal('crewsy_tasks', seedTasks));
+  const [tasks, setTasks] = useState([]);
+  const [tasksLoading, setTasksLoading] = useState(true);
+  const [tasksError, setTasksError] = useState('');
   const [groups, setGroups] = useState(() => readLocal('crewsy_groups', seedGroups));
   const [members, setMembers] = useState(() => readLocal('crewsy_members', seedMembers));
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -31,13 +34,27 @@ export default function App() {
 
   useEffect(() => { writeLocal('crewsy_projects', projects); }, [projects]);
   useEffect(() => { writeLocal('crewsy_active_project', projectId); }, [projectId]);
-  useEffect(() => { writeLocal('crewsy_tasks', tasks); }, [tasks]);
   useEffect(() => { writeLocal('crewsy_groups', groups); }, [groups]);
   useEffect(() => { writeLocal('crewsy_members', members); }, [members]);
 
+  const loadTasks = useCallback(async () => {
+    setTasksLoading(true);
+    setTasksError('');
+    setTasks([]);
+    try {
+      const result = await taskApi.list(projectId);
+      setTasks(Array.isArray(result) ? result : (result?.items || []));
+    } catch (error) {
+      setTasksError(error.message || t('Nie udało się załadować zadań.'));
+    } finally {
+      setTasksLoading(false);
+    }
+  }, [projectId, t]);
+  useEffect(() => { loadTasks(); }, [loadTasks]);
+
   const project = projects.find((item) => item.id === projectId) || projects[0] || mockProject;
-  const projectTasks = useMemo(() => tasks.filter((task) => task.projectId === project.id), [tasks, project.id]);
   const projectGroups = useMemo(() => groups.filter((group) => group.projectId === project.id), [groups, project.id]);
+  const projectTasks = useMemo(() => tasks.map((task) => ({ ...task, group_name: projectGroups.find((group) => group.id === task.group_id)?.name || '' })), [tasks, projectGroups]);
   const projectMembers = useMemo(() => members.filter((member) => !member.projectId || member.projectId === project.id), [members, project.id]);
   const activeGroup = projectGroups.find((group) => group.id === activeGroupId) || null;
 
@@ -64,19 +81,29 @@ export default function App() {
     setActiveGroupId(null);
     setPage('overview');
   };
-  const createTask = (data) => setTasks((items) => [...items, {
-    id: makeId('task'), projectId: project.id, description: '', due: '', comments: 0,
-    assignees: [], group: activeGroup?.name || projectGroups[0]?.name || 'General', ...data,
-  }]);
-  const updateTask = (id, patch) => setTasks((items) => items.map((task) => task.id === id ? { ...task, ...patch } : task));
-  const deleteTask = (id) => setTasks((items) => items.filter((task) => task.id !== id));
+  const createTask = async (data) => {
+    try { const created = await taskApi.create(project.id, data); setTasks((items) => [...items, created]); setTasksError(''); return true; }
+    catch (error) { setTasksError(error.message); return false; }
+  };
+  const updateTask = async (id, patch) => {
+    try { const updated = await taskApi.update(id, patch); setTasks((items) => items.map((task) => task.id === id ? { ...task, ...updated } : task)); setTasksError(''); return true; }
+    catch (error) { setTasksError(error.message); return false; }
+  };
+  const deleteTask = async (id) => {
+    try { await taskApi.remove(id); setTasks((items) => items.filter((task) => task.id !== id)); setTasksError(''); }
+    catch (error) { setTasksError(error.message); }
+  };
+  const changeTaskStatus = async (id, status) => {
+    try { await taskApi.status(id, status); setTasks((items) => items.map((task) => task.id === id ? { ...task, status, completed_at: status === 'done' ? new Date().toISOString() : null } : task)); setTasksError(''); }
+    catch (error) { setTasksError(error.message); }
+  };
   const saveTask = (data, id) => id ? updateTask(id, data) : createTask(data);
   const openGroup = (id) => {
     setActiveGroupId(id);
     setPage('board');
   };
-  const openTask = (task, mode = 'view', status = 'todo', groupName = activeGroup?.name || '') => {
-    setTaskDialog({ task, mode, status, groupName });
+  const openTask = (task, mode = 'view', status = 'todo', groupId = activeGroup?.id || '') => {
+    setTaskDialog({ task, mode, status, groupId });
   };
   const createGroup = (name, color) => setGroups((items) => [...items, {
     id: makeId('group'), projectId: project.id, name: name.trim(), color,
@@ -85,7 +112,7 @@ export default function App() {
     const group = projectGroups.find((item) => item.id === id);
     setGroups((items) => items.filter((item) => item.id !== id));
     if (group) {
-      setTasks((items) => items.map((task) => task.projectId === project.id && task.group === group.name ? { ...task, group: 'General' } : task));
+      Promise.all(projectTasks.filter((task) => task.group_id === group.id).map((task) => updateTask(task.id, { group_id: null })));
       if (activeGroupId === id) {
         setActiveGroupId(null);
         setPage('groups');
@@ -103,12 +130,8 @@ export default function App() {
   if (page === 'overview') content = <Dashboard tasks={projectTasks} groups={projectGroups} members={projectMembers} onOpenTask={(task) => openTask(task, 'view')} />;
   else if (page === 'members') content = <MembersPage members={projectMembers} onInvite={inviteMember} onRoleChange={updateRole} onRemove={removeMember} />;
   else if (page === 'groups') content = <GroupsPage groups={projectGroups} members={projectMembers} tasks={projectTasks} onCreate={createGroup} onDelete={deleteGroup} onOpen={openGroup} />;
-  else content = <ProjectPage tasks={projectTasks} setTasks={(updater) => setTasks((items) => {
-    const current = items.filter((task) => task.projectId === project.id);
-    const next = typeof updater === 'function' ? updater(current) : updater;
-    return [...items.filter((task) => task.projectId !== project.id), ...next];
-  })} onCreateTask={createTask} onUpdateTask={updateTask} onDeleteTask={deleteTask} onOpenTask={openTask}
-    groups={projectGroups} members={projectMembers} search={search} selectedGroup={activeGroup} onExitGroup={() => { setActiveGroupId(null); setPage('groups'); }} />;
+  else content = <ProjectPage tasks={projectTasks} onStatusChange={changeTaskStatus} onDeleteTask={deleteTask} onOpenTask={openTask}
+    groups={projectGroups} members={projectMembers} search={search} selectedGroup={activeGroup} loading={tasksLoading} error={tasksError} onRetry={loadTasks} onExitGroup={() => { setActiveGroupId(null); setPage('groups'); }} />;
 
   return (
     <Layout>
@@ -121,8 +144,8 @@ export default function App() {
       </div>
       <TaskModal key={taskDialog?.task?.id || taskDialog?.mode || 'closed'} open={Boolean(taskDialog)}
         initialTask={taskDialog?.task} initialMode={taskDialog?.mode || 'create'} initialStatus={taskDialog?.status || 'todo'}
-        initialGroup={taskDialog?.groupName || activeGroup?.name || ''} lockGroup={Boolean(activeGroup)}
-        groups={projectGroups} members={projectMembers} onClose={() => setTaskDialog(null)} onSave={saveTask} />
+        initialGroup={taskDialog?.groupId ?? activeGroup?.id ?? ''} lockGroup={Boolean(activeGroup)}
+        groups={projectGroups} members={projectMembers} error={tasksError} onClose={() => setTaskDialog(null)} onSave={saveTask} />
     </Layout>
   );
 }

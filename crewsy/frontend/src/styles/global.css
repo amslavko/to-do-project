@@ -898,3 +898,15 @@ button {
 .auth-brand-row { display: flex; align-items: flex-start; justify-content: space-between; }
 .auth-brand-row .auth-brand { margin-bottom: 34px; }
 
+.board-state { min-height: 180px; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+.board-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+.modal select[multiple] { height: 112px; padding: 6px 9px; }
+.field-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; font-weight: 400; }
+.task-detail-meta > div:has(.assignees) { align-items: flex-start; }
+.task-detail-meta .assignees { flex: 0 0 auto; }
+.task-detail-meta > div > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .board-error { align-items: flex-start; }
+  .task-detail-meta { grid-template-columns: 1fr; }
+}
+

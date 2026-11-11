@@ -97,21 +97,49 @@ const contentTranslations = {
   'Backend': 'Zaplecze', 'Frontend': 'Frontend', 'Design': 'Projektowanie', 'General': 'Ogólne',
 };
 const roleTranslations = { Owner: 'Właściciel', Admin: 'Administrator', Editor: 'Redaktor', Member: 'Członek', Viewer: 'Obserwator' };
+const russian = {
+  'Obszar roboczy': 'Рабочее пространство', 'Projekty': 'Проекты', 'Szukaj zadań...': 'Поиск задач...', 'Powiadomienia': 'Уведомления', 'Wyloguj': 'Выйти',
+  'Zmień język': 'Сменить язык', 'Przegląd': 'Обзор', 'Zadania': 'Задачи', 'Grupy': 'Группы', 'Uczestnicy': 'Участники',
+  'Wszystkie grupy': 'Все группы', 'Wszystkie priorytety': 'Любой приоритет', 'Wysoki': 'Высокий', 'Średni': 'Средний', 'Niski': 'Низкий',
+  'Do zrobienia': 'К выполнению', 'W trakcie': 'В работе', 'Gotowe': 'Готово', 'Filtry': 'Фильтры', 'Nowe zadanie': 'Новая задача', 'Utwórz zadanie': 'Создать задачу',
+  'Zapisz zadanie': 'Сохранить задачу', 'Edytuj zadanie': 'Редактировать задачу', 'Opis': 'Описание', 'Nie dodano jeszcze opisu.': 'Описание пока не добавлено.',
+  'Termin': 'Срок', 'Bez terminu': 'Без срока', 'Osoba odpowiedzialna': 'Исполнитель', 'Wykonawcy': 'Исполнители', 'Nie przypisano': 'Не назначено',
+  'Priorytet': 'Приоритет', 'Status': 'Статус', 'Grupa': 'Группа', 'Tytuł': 'Название', 'Dodaj szczegóły, wymagania i kryteria akceptacji': 'Добавьте подробности и критерии приёмки',
+  'Co trzeba zrobić?': 'Что нужно сделать?', 'Zamknij': 'Закрыть', 'Edytuj': 'Изменить', 'Usuń': 'Удалить', 'Anuluj': 'Отмена',
+  'Czy na pewno usunąć to zadanie?': 'Удалить эту задачу?', 'Nie znaleziono zadań. Przenieś zadanie tutaj lub utwórz nowe.': 'Здесь пока нет задач. Переместите задачу сюда или создайте новую.',
+  'Tablica projektu': 'Доска проекта', 'Planuj pracę, przypisuj osoby i śledź postęp.': 'Планируйте работу, назначайте исполнителей и отслеживайте прогресс.',
+  'Osobna tablica grupy z jej zadaniami.': 'Отдельная доска задач этой группы.', 'Bez grupy': 'Без группы', 'Wykonawca': 'Исполнитель', 'Wszyscy wykonawcy': 'Все исполнители',
+  'Spróbuj ponownie': 'Повторить', 'Ładowanie zadań…': 'Загрузка задач…', 'Można wybrać kilka': 'Можно выбрать несколько', 'Zapisuję…': 'Сохраняю…', 'Bez wykonawcy': 'Без исполнителя',
+  'Dodaj zadanie': 'Добавить задачу', 'z': 'из', 'zadań': 'задач', 'Nie udało się załadować zadań.': 'Не удалось загрузить задачи.',
+  'Postęp projektu': 'Прогресс проекта', 'Zadania otwarte': 'Открытые задачи', 'Ukończono': 'Завершено', 'Uczestnicy i ich role': 'Участники и их роли',
+  'Szybki przegląd projektu i zespołu.': 'Краткий обзор проекта и команды.', 'Najnowsze zadania': 'Последние задачи', 'Wkrótce do wykonania': 'Ближайшие сроки',
+  'W tym projekcie nie ma jeszcze zadań.': 'В этом проекте пока нет задач.', 'Brak zbliżających się terminów.': 'Нет ближайших сроков.',
+  'Utwórz projekt': 'Создать проект', 'Nazwa projektu': 'Название проекта', 'Krótki opis': 'Краткое описание', 'Utwórz': 'Создать', 'Zespół': 'Команда', 'Grupa': 'Группа',
+  'Zadanie': 'Задача', 'Wszystkie zadania': 'Все задачи', 'Czy na pewno usunąć tę grupę?': 'Удалить эту группу?',
+};
+const russianContent = {
+  'Set up JWT authentication': 'Настроить JWT-аутентификацию', 'Create project board': 'Создать доску проекта', 'Design empty states': 'Спроектировать пустые состояния',
+  'Task filtering': 'Фильтры задач', 'Project roles': 'Роли проекта', 'Responsive layout': 'Адаптивная вёрстка', 'Color tokens': 'Цветовые токены',
+  'Implement registration and login endpoints.': 'Реализовать регистрацию и вход.', 'Build the main kanban workspace.': 'Создать основную канбан-доску.',
+  'Add clear states for empty task lists.': 'Добавить понятное пустое состояние списка задач.', 'Add status, priority and assignee filters.': 'Добавить фильтры по статусу, приоритету и исполнителю.',
+  'Implement role permissions.': 'Реализовать права ролей.', 'Make workspace comfortable on smaller screens.': 'Адаптировать интерфейс для небольших экранов.', 'Finalize design system variables.': 'Завершить настройку дизайн-системы.',
+  Backend: 'Бэкенд', Frontend: 'Фронтенд', Design: 'Дизайн', General: 'Общее',
+};
 
 export function LanguageProvider({ children }) {
-  const [language, setLanguage] = useState(() => localStorage.getItem('crewsy_language') === 'en' ? 'en' : 'pl');
+  const [language, setLanguage] = useState(() => localStorage.getItem('crewsy_language') === 'ru' ? 'ru' : 'pl');
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = language === 'pl' ? 'Crewsy — zadania zespołu' : 'Crewsy — team tasks';
+    document.title = language === 'pl' ? 'Crewsy — zadania zespołu' : 'Crewsy — задачи команды';
     localStorage.setItem('crewsy_language', language);
   }, [language]);
   const value = useMemo(() => ({
     language,
     setLanguage,
-    toggleLanguage: () => setLanguage((current) => current === 'pl' ? 'en' : 'pl'),
-    t: (text) => language === 'en' ? (english[text] || extraEnglish[text] || text) : text,
-    content: (text) => language === 'pl' ? (contentTranslations[text] || roleTranslations[text] || text) : text,
-    locale: language === 'pl' ? 'pl-PL' : 'en-US',
+    toggleLanguage: () => setLanguage((current) => current === 'pl' ? 'ru' : 'pl'),
+    t: (text) => language === 'ru' ? (russian[text] || text) : text,
+    content: (text) => language === 'pl' ? (contentTranslations[text] || roleTranslations[text] || text) : (russianContent[text] || text),
+    locale: language === 'pl' ? 'pl-PL' : 'ru-RU',
   }), [language]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
