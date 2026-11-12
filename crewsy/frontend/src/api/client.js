@@ -1,3 +1,8 @@
+import { mockTaskApi } from './mock';
+
+// Step 8: switch to false when the task endpoints are enabled by the backend.
+export const USE_TASK_MOCKS = true;
+
 // The Flask application currently registers its blueprints below /api/*.
 const base = import.meta.env.VITE_API_BASE_URL || '/api';
 const TOKEN_KEY = 'crewsy_token';
@@ -52,11 +57,33 @@ export const projects = {
 };
 
 export const tasks = {
-  list: (projectId, params = '') =>
-    api.get(`/projects/${projectId}/tasks${params ? `?${params}` : ''}`),
+  list: (projectId, params = '') => USE_TASK_MOCKS
+    ? mockTaskApi.list(projectId, params)
+    : api.get(`/projects/${projectId}/tasks${typeof params === 'string' ? (params ? `?${params}` : '') : ''}`),
   get: (id) => api.get(`/tasks/${id}`),
-  create: (projectId, body) => api.post(`/projects/${projectId}/tasks`, body),
-  update: (id, body) => api.patch(`/tasks/${id}`, body),
-  status: (id, status) => api.patch(`/tasks/${id}/status`, { status }),
-  remove: (id) => api.delete(`/tasks/${id}`),
+  create: async (projectId, body) => {
+    if (USE_TASK_MOCKS) return mockTaskApi.create(projectId, body);
+    const { status = 'todo', ...fields } = body;
+    const created = await api.post(`/projects/${projectId}/tasks`, fields);
+    if (status !== 'todo') await api.patch(`/tasks/${created.id}/status`, { status });
+    return { ...created, status };
+  },
+  update: async (id, body) => {
+    if (USE_TASK_MOCKS) return mockTaskApi.update(id, body);
+    const { assignee_ids, ...fields } = body;
+    const current = assignee_ids ? await api.get(`/tasks/${id}`) : null;
+    const updated = await api.patch(`/tasks/${id}`, fields);
+    if (assignee_ids) {
+      const before = new Set((current?.assignees || []).map((person) => person.user_id));
+      const after = new Set(assignee_ids);
+      await Promise.all([
+        ...assignee_ids.filter((userId) => !before.has(userId)).map((user_id) => api.post(`/tasks/${id}/assignees`, { user_id })),
+        ...(current?.assignees || []).filter((person) => !after.has(person.user_id)).map((person) => api.delete(`/tasks/${id}/assignees/${person.user_id}`)),
+      ]);
+      return { ...updated, assignees: assignee_ids.map((user_id) => ({ user_id })) };
+    }
+    return updated;
+  },
+  status: (id, status) => USE_TASK_MOCKS ? mockTaskApi.status(id, status) : api.patch(`/tasks/${id}/status`, { status }),
+  remove: (id) => USE_TASK_MOCKS ? mockTaskApi.remove(id) : api.delete(`/tasks/${id}`),
 };

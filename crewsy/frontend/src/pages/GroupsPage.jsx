@@ -31,9 +31,9 @@ export default function GroupsPage({ groups, members, tasks = [], onCreate, onDe
       </form>}
       <div className="group-grid">
         {groups.map((group) => {
-          const groupTasks = tasks.filter((task) => task.group === group.name);
-          const assignedIds = new Set(groupTasks.flatMap((task) => task.assignees || []));
-          const groupMembers = members.filter((member) => assignedIds.has(member.initials));
+          const groupTasks = tasks.filter((task) => task.group_id === group.id);
+          const assignedIds = new Set(groupTasks.flatMap((task) => (task.assignees || []).map((person) => person.user_id)));
+          const groupMembers = members.filter((member) => assignedIds.has(member.id));
           const done = groupTasks.filter((task) => task.status === 'done').length;
           return <article className="panel group-card" key={group.id}>
             <div className="group-icon" style={{ color: group.color || 'var(--blue)', background: `${group.color || '#58a6ff'}18` }}>{content(group.name).slice(0, 1).toUpperCase()}</div>

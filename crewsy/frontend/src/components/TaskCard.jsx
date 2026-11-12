@@ -5,7 +5,7 @@ const colors = { high: 'red', medium: 'yellow', low: 'green' };
 
 export default function TaskCard({ task, onOpen, onEdit, onDelete }) {
   const { t, content, locale } = useLanguage();
-  const due = task.due ? new Date(task.due).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : t('Bez terminu');
+  const due = task.due_at ? new Date(task.due_at).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : t('Bez terminu');
   const priority = task.priority === 'high' ? t('Wysoki') : task.priority === 'low' ? t('Niski') : t('Średni');
   return (
     <article className="task-card" draggable onDragStart={(event) => event.dataTransfer.setData('task', task.id)}>
@@ -17,10 +17,10 @@ export default function TaskCard({ task, onOpen, onEdit, onDelete }) {
       </div>
       <button type="button" className="task-title-button" onClick={() => onOpen(task)}><h3>{content(task.title)}</h3></button>
       {task.description && <p className="task-card-description">{content(task.description)}</p>}
-      <div className="task-meta"><span><CalendarDays size={14} />{due}</span><span><MessageSquare size={14} />{task.comments || 0}</span></div>
+      <div className="task-meta"><span><CalendarDays size={14} />{due}</span><span><MessageSquare size={14} />{task.comments_count ?? 0}</span></div>
       <div className="task-bottom">
-        <div className="assignees">{(task.assignees || []).map((value, index) => <span className="avatar small" key={value + index}>{value}</span>)}</div>
-        <span className="group-tag">{content(task.group || 'General')}</span>
+        <div className="assignees">{(task.assignees || []).map((person) => <span className="avatar small" key={person.user_id} title={person.username}>{person.username.slice(0, 2).toUpperCase()}</span>)}</div>
+        <span className="group-tag">{content(task.group_name || t('Без группы'))}</span>
       </div>
     </article>
   );
