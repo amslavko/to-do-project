@@ -58,7 +58,7 @@ def list_comments(task_id):
     """Комментарии задачи от старых к новым. Смотреть может ЛЮБОЙ участник проекта.
     Ответ: {"items": [...], "page": 1, "limit": 20, "total": 3}"""
     # Образец: get_task в tasks.py. Нужна проверка «любой участник проекта, видящий задачу».
-    _, task, _ = ___(task_id)                       # ___ = какая require_task_... функция? (см. шпаргалку в инструкции)
+    _, task, _ = require_task_access(task_id)       # ___ = какая require_task_... функция? (см. шпаргалку в инструкции)
 
     page = int_arg("page", 1, 1, 1_000_000)         # готово: номер страницы
     limit = int_arg("limit", 20, 1, 100)            # готово: сколько комментариев на странице
@@ -67,15 +67,15 @@ def list_comments(task_id):
     total = query.count()
     comments = (
         query.order_by(Comment.created_at.asc(), Comment.id)
-        .offset(___)                                # ___ = сколько пропустить: (номер страницы - 1) * limit
+        .offset((page - 1) * limit)                 # ___ = сколько пропустить: (номер страницы - 1) * limit
         .limit(limit)
         .all()
     )
     return jsonify({
         "items": [_comment_dict(c) for c in comments],
-        "page": ___,                                # ___ = какая переменная?
+        "page": page,                               # ___ = какая переменная?
         "limit": limit,
-        "total": ___,                               # ___ = какая переменная?
+        "total": total,                             # ___ = какая переменная?
     })
 
 
@@ -87,18 +87,18 @@ def create_comment(task_id):
     """Добавить комментарий. Нужно право "comment.write" на эту задачу."""
     # Образец: delete_task в tasks.py (там проверяется право "task.delete").
     # Здесь нужна функция, которая проверяет ПРАВО, и право называется "comment.write".
-    user, task, _ = ___(task_id, ___)               # ___ = функция и строка с названием права
+    user, task, _ = require_task_permission(task_id, "comment.write")  # ___ = функция и строка с названием права
 
-    data = load_json(___)                           # ___ = какая схема описана выше в файле?
+    data = load_json(CommentSchema())              # ___ = какая схема описана выше в файле?
 
     content = data['content'].strip()               # убираем пробелы по краям
-    if ___:                                         # ___ = условие «текст пустой»
+    if not content:                                 # ___ = условие «текст пустой»
         raise ApiError("Content must not be empty", 400)
 
-    comment = Comment(task=task, user_id=___, content=___)    # ___ = id автора (у user есть .id) и текст
+    comment = Comment(task=task, user_id=user.id, content=content)    # ___ = id автора (у user есть .id) и текст
     db.session.add(comment)
-    db.session.___()                                # ___ = какой метод сохраняет изменения в БД?
-    return jsonify(_comment_dict(comment)), ___     # ___ = код ответа при создании
+    db.session.commit()                             # ___ = какой метод сохраняет изменения в БД?
+    return jsonify(_comment_dict(comment)), 201     # ___ = код ответа при создании
 
 
 # ============================== 3. Удалить комментарий ==============================
@@ -109,16 +109,16 @@ def delete_comment(comment_id):
     """Удалить комментарий. Может только его АВТОР или ВЛАДЕЛЕЦ проекта."""
     comment = db.session.get(Comment, comment_id)
     if comment is None:
-        raise ApiError("Comment not found", ___)    # ___ = код «не найдено»
+        raise ApiError("Comment not found", 404)    # ___ = код «не найдено»
 
     # Проверка, что человек вообще участник проекта (чужому отвечаем 404, как везде).
-    user, task, _ = require_task_access(___)        # ___ = у комментария есть поле task_id
+    user, task, _ = require_task_access(comment.task_id)  # ___ = у комментария есть поле task_id
 
     # Удалять может автор ИЛИ владелец проекта. Владелец проекта: task.project.owner_id
     # Значит, ЗАПРЕЩАЕМ, если человек не автор И не владелец.
-    if comment.user_id != ___ and task.project.owner_id != ___:     # ___ = id текущего человека (user.id)
-        raise ApiError("Forbidden: only the author or the project owner can delete a comment", ___)  # ___ = код «запрещено»
+    if comment.user_id != user.id and task.project.owner_id != user.id:     # ___ = id текущего человека (user.id)
+        raise ApiError("Forbidden: only the author or the project owner can delete a comment", 403)  # ___ = код «запрещено»
 
-    db.session.delete(___)                          # ___ = что удаляем?
+    db.session.delete(comment)                      # ___ = что удаляем?
     db.session.commit()
-    return jsonify({"deleted": ___})                # ___ = True (с большой буквы!)
+    return jsonify({"deleted": True})                  # ___ = True (с большой буквы!)
