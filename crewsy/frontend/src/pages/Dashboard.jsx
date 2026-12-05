@@ -30,7 +30,7 @@ export default function Dashboard({ tasks, groups, members, onOpenTask }) {
           {tasks.slice(0, 6).map((task) => <button type="button" className="activity activity-button" key={task.id} onClick={() => onOpenTask(task)}>
             <span className={`status-dot ${task.status}`} />
             <span className="activity-copy"><strong>{content(task.title)}</strong><span>{statusLabel[task.status] || task.status} · {content(task.group)}</span></span>
-            <small>{task.priority === 'high' ? t('Wysoki') : task.priority === 'low' ? t('Niski') : t('Średni')}</small>
+            <small>{task.priority === 'critical' ? t('Krytyczny') : task.priority === 'high' ? t('Wysoki') : task.priority === 'low' ? t('Niski') : t('Średni')}</small>
           </button>)}
           {!tasks.length && <div className="empty-state compact"><CircleCheck size={22} /><span>{t('W tym projekcie nie ma jeszcze zadań.')}</span></div>}
         </div>

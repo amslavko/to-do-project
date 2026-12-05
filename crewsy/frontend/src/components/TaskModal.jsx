@@ -1,8 +1,68 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, Pencil, X } from 'lucide-react';
+import { CalendarDays, Pencil, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { has } from '../permissions';
 
-export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo', initialTask = null, initialMode = 'create', initialGroup = '', lockGroup = false, groups = [], members = [] }) {
+const NO_GROUP = 'General';
+
+function TaskComments({ taskId, onLoad, onAdd, onDelete, canDelete }) {
+  const { t, locale } = useLanguage();
+  const [items, setItems] = useState([]);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!onLoad) return;
+    let cancelled = false;
+    onLoad(taskId).then((list) => { if (!cancelled) setItems(list); })
+      .catch((err) => { if (!cancelled) setError(err.message); });
+    return () => { cancelled = true; };
+    // onLoad is recreated on every App render; reload only when the task changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskId]);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true); setError('');
+    try {
+      const created = await onAdd(taskId, text.trim());
+      setItems((list) => [...list, created]);
+      setText('');
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+
+  async function remove(comment) {
+    if (!window.confirm(t('Usunąć ten komentarz?'))) return;
+    try {
+      await onDelete(taskId, comment.id);
+      setItems((list) => list.filter((item) => item.id !== comment.id));
+    } catch (err) { setError(err.message); }
+  }
+
+  return (
+    <div className="detail-section">
+      <span className="detail-label">{t('Komentarze')} ({items.length})</span>
+      {items.map((comment) => <div className="detail-description comment-item" key={comment.id}>
+        <div className="task-top">
+          <small><strong>{comment.user.username}</strong> · {new Date(comment.created_at).toLocaleString(locale)}</small>
+          {canDelete?.(comment) && <button type="button" className="ghost danger-ghost" onClick={() => remove(comment)} aria-label={t('Usuń')} title={t('Usuń')}><Trash2 size={14} /></button>}
+        </div>
+        <div>{comment.content}</div>
+      </div>)}
+      {error && <div className="auth-error" role="alert">{error}</div>}
+      {onAdd && <form onSubmit={submit} className="comment-form">
+        <textarea rows="2" maxLength={5000} value={text} onChange={(event) => setText(event.target.value)} placeholder={t('Napisz komentarz...')} />
+        <div className="modal-actions"><button className="btn secondary" type="submit" disabled={busy || !text.trim()}>{t('Dodaj komentarz')}</button></div>
+      </form>}
+    </div>
+  );
+}
+
+export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo', initialTask = null, initialMode = 'create', initialGroup = '', lockGroup = false, members = [],
+  groupOptions = { create: { groups: [], noGroup: true }, edit: { groups: [], noGroup: true } },
+  onLoadComments, onAddComment, onDeleteComment, canDeleteComment, onChangeStatus }) {
   const { t, content, locale } = useLanguage();
   const [mode, setMode] = useState(initialMode);
   const [title, setTitle] = useState('');
@@ -10,24 +70,25 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
   const [priority, setPriority] = useState('medium');
   const [status, setStatus] = useState(initialStatus);
   const [due, setDue] = useState('');
-  const [group, setGroup] = useState(initialGroup || groups[0]?.name || 'General');
+  const [group, setGroup] = useState(initialGroup || NO_GROUP);
   const [assignee, setAssignee] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setMode(initialMode);
-    setTitle(content(initialTask?.title || ''));
-    setDescription(content(initialTask?.description || ''));
+    setTitle(initialTask?.title || '');
+    setDescription(initialTask?.description || '');
     setPriority(initialTask?.priority || 'medium');
     setStatus(initialTask?.status || initialStatus);
     setDue(/^\d{4}-\d{2}-\d{2}$/.test(initialTask?.due || '') ? initialTask.due : '');
-    setGroup(initialTask?.group || initialGroup || groups[0]?.name || 'General');
-    setAssignee(initialTask?.assignees?.[0] || '');
-  }, [open, initialTask, initialMode, initialStatus, initialGroup, groups, content]);
+    setGroup(initialTask ? initialTask.group || NO_GROUP
+      : initialGroup || (groupOptions.create.noGroup ? NO_GROUP : groupOptions.create.groups[0]?.name || NO_GROUP));
+    setAssignee(initialTask?.assigneeIds?.[0] || '');
+  }, [open, initialTask, initialMode, initialStatus, initialGroup]);
 
   if (!open) return null;
   const statusLabel = { todo: t('Do zrobienia'), in_progress: t('W trakcie'), done: t('Gotowe') };
-  const priorityLabel = { low: t('Niski'), medium: t('Średni'), high: t('Wysoki') };
+  const priorityLabel = { low: t('Niski'), medium: t('Średni'), high: t('Wysoki'), critical: t('Krytyczny') };
 
   function displayDate(value) {
     if (!value) return t('Bez terminu');
@@ -36,34 +97,53 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
     return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
+  const taskPerms = initialTask?.permissions || [];
+  const canEdit = has(taskPerms, 'task.edit');
+  const canChangeStatus = canEdit || has(taskPerms, 'task.complete');
+
   if (mode === 'view' && initialTask) {
-    const assigned = members.find((member) => member.initials === initialTask.assignees?.[0]);
+    const assignedName = initialTask.assigneeNames?.join(', ');
     return (
       <div className="modal-backdrop" onMouseDown={onClose}>
         <section className="modal task-modal task-detail-modal" role="dialog" aria-modal="true" aria-labelledby="task-detail-title" onMouseDown={(event) => event.stopPropagation()}>
-          <div className="modal-head"><div><span className="eyebrow">{t('Zadanie')} · {content(initialTask.group || 'General')}</span><h2 id="task-detail-title">{content(initialTask.title)}</h2></div>
+          <div className="modal-head"><div><span className="eyebrow">{t('Zadanie')} · {content(initialTask.group || NO_GROUP)}</span><h2 id="task-detail-title">{content(initialTask.title)}</h2></div>
             <button type="button" className="icon-btn" onClick={onClose} aria-label={t('Zamknij')}><X /></button></div>
           <div className="task-detail-badges">
-            <span className={`priority ${initialTask.priority === 'high' ? 'red' : initialTask.priority === 'low' ? 'green' : 'yellow'}`}>{priorityLabel[initialTask.priority] || t('Średni')} · {t('Priorytet').toLowerCase()}</span>
-            <span className={`detail-status ${initialTask.status}`}>{statusLabel[initialTask.status] || initialTask.status}</span>
+            <span className={`priority ${['high', 'critical'].includes(initialTask.priority) ? 'red' : initialTask.priority === 'low' ? 'green' : 'yellow'}`}>{priorityLabel[initialTask.priority] || t('Średni')} · {t('Priorytet').toLowerCase()}</span>
+            {canChangeStatus && onChangeStatus
+              ? <select className={`detail-status ${status}`} value={status} aria-label={t('Status')}
+                onChange={(event) => { const next = event.target.value; setStatus(next); onChangeStatus(initialTask.id, next); }}>
+                <option value="todo">{t('Do zrobienia')}</option><option value="in_progress">{t('W trakcie')}</option><option value="done">{t('Gotowe')}</option>
+              </select>
+              : <span className={`detail-status ${initialTask.status}`}>{statusLabel[initialTask.status] || initialTask.status}</span>}
           </div>
           <div className="detail-section"><span className="detail-label">{t('Opis')}</span><div className="detail-description">{content(initialTask.description?.trim() || t('Nie dodano jeszcze opisu.'))}</div></div>
           <div className="task-detail-meta">
             <div><CalendarDays size={16} /><span><small>{t('Termin')}</small><strong>{displayDate(initialTask.due)}</strong></span></div>
-            <div><span className="avatar small">{assigned?.initials || '—'}</span><span><small>{t('Osoba odpowiedzialna')}</small><strong>{assigned?.name || t('Nie przypisano')}</strong></span></div>
+            <div><span className="avatar small">{initialTask.assignees?.[0] || '—'}</span><span><small>{t('Osoba odpowiedzialna')}</small><strong>{assignedName || t('Nie przypisano')}</strong></span></div>
           </div>
+          <TaskComments taskId={initialTask.id} onLoad={onLoadComments} onAdd={has(taskPerms, 'comment.write') ? onAddComment : null} onDelete={onDeleteComment} canDelete={canDeleteComment} />
           <div className="modal-actions"><button type="button" className="btn secondary" onClick={onClose}>{t('Zamknij')}</button>
-            <button type="button" className="btn primary" onClick={() => setMode('edit')}><Pencil size={15} /> {t('Edytuj')}</button></div>
+            {canEdit && <button type="button" className="btn primary" onClick={() => setMode('edit')}><Pencil size={15} /> {t('Edytuj')}</button>}</div>
         </section>
       </div>
     );
   }
 
+  // Groups where I may put the task (task.create for a new one, task.edit to move an existing one).
+  const options = initialTask ? groupOptions.edit : groupOptions.create;
+  const currentGroup = initialTask?.groupId ? initialTask.group : NO_GROUP;
+  const groupNames = options.groups.map((item) => item.name);
+  const showNoGroup = options.noGroup || currentGroup === NO_GROUP;
+  if (initialTask && currentGroup !== NO_GROUP && !groupNames.includes(currentGroup)) groupNames.unshift(currentGroup);
+
   function submit(event) {
     event.preventDefault();
     if (!title.trim()) return;
     onSave({ title: title.trim(), description: description.trim(), priority, status, due,
-      group: lockGroup && initialGroup ? initialGroup : group, assignees: assignee ? [assignee] : [],
+      group: lockGroup && initialGroup ? initialGroup : group,
+      // The form edits one assignee; keep the others if the first one was not changed.
+      assigneeIds: assignee === (initialTask?.assigneeIds?.[0] || '') ? initialTask?.assigneeIds || [] : assignee ? [assignee] : [],
     }, initialTask?.id);
     onClose();
   }
@@ -73,19 +153,19 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
       <form className="modal task-modal" onSubmit={submit} onMouseDown={(event) => event.stopPropagation()}>
         <div className="modal-head"><div><span className="eyebrow">{t(initialTask ? 'Edytuj zadanie' : 'Nowe zadanie')}</span><h2>{t(initialTask ? 'Edytuj zadanie' : 'Utwórz zadanie')}</h2></div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('Zamknij')}><X /></button></div>
-        <label>{t('Tytuł')}<input autoFocus required value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t('Co trzeba zrobić?')} /></label>
+        <label>{t('Tytuł')}<input autoFocus required maxLength={255} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t('Co trzeba zrobić?')} /></label>
         <label>{t('Opis')}<textarea rows="5" value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t('Dodaj szczegóły, wymagania i kryteria akceptacji')} /></label>
         <div className="form-grid">
-          <label>{t('Priorytet')}<select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">{t('Niski')}</option><option value="medium">{t('Średni')}</option><option value="high">{t('Wysoki')}</option></select></label>
+          <label>{t('Priorytet')}<select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">{t('Niski')}</option><option value="medium">{t('Średni')}</option><option value="high">{t('Wysoki')}</option><option value="critical">{t('Krytyczny')}</option></select></label>
           <label>{t('Status')}<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="todo">{t('Do zrobienia')}</option><option value="in_progress">{t('W trakcie')}</option><option value="done">{t('Gotowe')}</option></select></label>
           <label>{t('Termin')}<input type="date" value={due} onChange={(event) => setDue(event.target.value)} /></label>
-          <label>{t('Grupa')}<select value={lockGroup && initialGroup ? initialGroup : group} disabled={lockGroup} onChange={(event) => setGroup(event.target.value)}>{groups.length ? groups.map((item) => <option key={item.id} value={item.name}>{content(item.name)}</option>) : <option value="General">{content("General")}</option>}</select></label>
-          <label className="full-field">{t('Osoba odpowiedzialna')}<select value={assignee} onChange={(event) => setAssignee(event.target.value)}><option value="">{t('Nie przypisano')}</option>{members.map((member) => <option key={member.id} value={member.initials}>{member.name}</option>)}</select></label>
+          <label>{t('Grupa')}<select value={lockGroup && initialGroup ? initialGroup : group} disabled={lockGroup} onChange={(event) => setGroup(event.target.value)}>
+            {showNoGroup && <option value={NO_GROUP}>{content(NO_GROUP)}</option>}
+            {groupNames.map((name) => <option key={name} value={name}>{content(name)}</option>)}</select></label>
+          <label className="full-field">{t('Osoba odpowiedzialna')}<select value={assignee} onChange={(event) => setAssignee(event.target.value)}><option value="">{t('Nie przypisano')}</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
         </div>
         <div className="modal-actions"><button type="button" className="btn secondary" onClick={onClose}>{t('Anuluj')}</button><button className="btn primary" type="submit">{t('Zapisz zadanie')}</button></div>
       </form>
     </div>
   );
 }
-
-
