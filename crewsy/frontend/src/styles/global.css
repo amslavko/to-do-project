@@ -949,3 +949,13 @@ select.detail-status { cursor: pointer; width: auto; height: auto; padding: 3px 
 .account-info dt { color: var(--muted); }
 .account-info dd { margin: 0; overflow-wrap: anywhere; }
 .account-info .mono { font-family: monospace; font-size: 11px; }
+
+/* From the task-board PR (#9): multi-assignee select and assignee avatars in task details */
+.modal select[multiple] { height: 112px; padding: 6px 9px; }
+.field-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; font-weight: 400; }
+.task-detail-meta > div:has(.assignees) { align-items: flex-start; }
+.task-detail-meta .assignees { flex: 0 0 auto; }
+.task-detail-meta > div > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .task-detail-meta { grid-template-columns: 1fr; }
+}

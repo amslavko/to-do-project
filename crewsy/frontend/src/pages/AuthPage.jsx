@@ -4,7 +4,7 @@ import { auth as authApi } from '../api/client';
 import { useLanguage } from '../i18n/LanguageContext';
 
 export default function AuthPage({ onAuthenticated }) {
-  const { t, language, toggleLanguage } = useLanguage();
+  const { t, nextLanguage, toggleLanguage } = useLanguage();
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -33,7 +33,7 @@ export default function AuthPage({ onAuthenticated }) {
       <section className="auth-card">
         <div className="auth-brand-row">
           <div className="auth-brand">crewsy<span>.</span></div>
-          <button type="button" className="language-toggle" onClick={toggleLanguage} aria-label={t('Zmień język')}>{language === 'pl' ? 'EN' : 'PL'}</button>
+          <button type="button" className="language-toggle" onClick={toggleLanguage} aria-label={t('Zmień język')}>{nextLanguage.toUpperCase()}</button>
         </div>
         <div className="auth-icon"><LockKeyhole size={20} /></div>
         <span className="eyebrow">{t('Twoje miejsce pracy')}</span>

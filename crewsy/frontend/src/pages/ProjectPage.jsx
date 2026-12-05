@@ -3,18 +3,23 @@ import { ArrowLeft, Plus, SlidersHorizontal, Search, Settings2 } from 'lucide-re
 import BoardColumn from '../components/BoardColumn';
 import { useLanguage } from '../i18n/LanguageContext';
 
-export default function ProjectPage({ tasks, onMoveTask, onDeleteTask, groups, search, onOpenTask, selectedGroup, onExitGroup, canCreate, onManageGroup }) {
+export default function ProjectPage({ tasks, onMoveTask, onDeleteTask, groups, members = [], search, onOpenTask, selectedGroup, onExitGroup, canCreate, onManageGroup }) {
   const { t, content } = useLanguage();
-  const [group, setGroup] = useState('all');
+  // Filters by group id ('none' = tasks without a group) and assignee — from the task-board PR (#9).
+  const [groupId, setGroupId] = useState('all');
   const [priority, setPriority] = useState('all');
+  const [assigneeId, setAssigneeId] = useState('all');
   const cols = [['todo', t('Do zrobienia')], ['in_progress', t('W trakcie')], ['done', t('Gotowe')]];
 
   const filtered = useMemo(() => tasks.filter((task) => {
     const searchable = `${task.title} ${content(task.title)} ${task.description} ${content(task.description)}`.toLowerCase();
     const matchesSearch = !search || searchable.includes(search.toLowerCase());
-    const groupFilter = selectedGroup?.name || group;
-    return matchesSearch && (groupFilter === 'all' || task.group === groupFilter) && (priority === 'all' || task.priority === priority);
-  }), [tasks, search, group, priority, selectedGroup, content]);
+    const groupMatches = selectedGroup ? task.groupId === selectedGroup.id
+      : groupId === 'all' || (groupId === 'none' ? !task.groupId : task.groupId === groupId);
+    const assigneeMatches = assigneeId === 'all'
+      || (assigneeId === 'none' ? !task.assigneeIds?.length : task.assigneeIds?.includes(assigneeId));
+    return matchesSearch && groupMatches && assigneeMatches && (priority === 'all' || task.priority === priority);
+  }), [tasks, search, groupId, priority, assigneeId, selectedGroup, content]);
 
   const move = (event, status) => {
     const id = event.dataTransfer.getData('task');
@@ -37,8 +42,13 @@ export default function ProjectPage({ tasks, onMoveTask, onDeleteTask, groups, s
       <div className="toolbar">
         <div className="filters">
           <span className="filter active"><SlidersHorizontal size={16} /> {t('Filtry')}</span>
-          {selectedGroup ? <span className="group-tag fixed-group">{content(selectedGroup.name)}</span> : <select value={group} onChange={(event) => setGroup(event.target.value)}><option value="all">{t('Wszystkie grupy')}</option>{groups.map((item) => <option key={item.id} value={item.name}>{content(item.name)}</option>)}</select>}
-          <select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="all">{t('Wszystkie priorytety')}</option><option value="critical">{t('Krytyczny')}</option><option value="high">{t('Wysoki')}</option><option value="medium">{t('Średni')}</option><option value="low">{t('Niski')}</option></select>
+          {selectedGroup ? <span className="group-tag fixed-group">{content(selectedGroup.name)}</span> : <select aria-label={t('Grupa')} value={groupId} onChange={(event) => setGroupId(event.target.value)}>
+            <option value="all">{t('Wszystkie grupy')}</option><option value="none">{t('Bez grupy')}</option>
+            {groups.map((item) => <option key={item.id} value={item.id}>{content(item.name)}</option>)}</select>}
+          <select aria-label={t('Priorytet')} value={priority} onChange={(event) => setPriority(event.target.value)}><option value="all">{t('Wszystkie priorytety')}</option><option value="critical">{t('Krytyczny')}</option><option value="high">{t('Wysoki')}</option><option value="medium">{t('Średni')}</option><option value="low">{t('Niski')}</option></select>
+          <select aria-label={t('Wykonawca')} value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
+            <option value="all">{t('Wszyscy wykonawcy')}</option><option value="none">{t('Bez wykonawcy')}</option>
+            {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select>
         </div>
         <span className="muted"><Search size={14} /> {filtered.length} {t('z')} {tasks.length} {t('zadań')}</span>
       </div>

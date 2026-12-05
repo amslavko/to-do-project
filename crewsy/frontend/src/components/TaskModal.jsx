@@ -71,7 +71,7 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
   const [status, setStatus] = useState(initialStatus);
   const [due, setDue] = useState('');
   const [group, setGroup] = useState(initialGroup || NO_GROUP);
-  const [assignee, setAssignee] = useState('');
+  const [assignees, setAssignees] = useState([]);
 
   useEffect(() => {
     if (!open) return;
@@ -83,7 +83,7 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
     setDue(/^\d{4}-\d{2}-\d{2}$/.test(initialTask?.due || '') ? initialTask.due : '');
     setGroup(initialTask ? initialTask.group || NO_GROUP
       : initialGroup || (groupOptions.create.noGroup ? NO_GROUP : groupOptions.create.groups[0]?.name || NO_GROUP));
-    setAssignee(initialTask?.assigneeIds?.[0] || '');
+    setAssignees(initialTask?.assigneeIds || []);
   }, [open, initialTask, initialMode, initialStatus, initialGroup]);
 
   if (!open) return null;
@@ -120,7 +120,10 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
           <div className="detail-section"><span className="detail-label">{t('Opis')}</span><div className="detail-description">{content(initialTask.description?.trim() || t('Nie dodano jeszcze opisu.'))}</div></div>
           <div className="task-detail-meta">
             <div><CalendarDays size={16} /><span><small>{t('Termin')}</small><strong>{displayDate(initialTask.due)}</strong></span></div>
-            <div><span className="avatar small">{initialTask.assignees?.[0] || '—'}</span><span><small>{t('Osoba odpowiedzialna')}</small><strong>{assignedName || t('Nie przypisano')}</strong></span></div>
+            <div><span className="assignees">{initialTask.assignees?.length
+              ? initialTask.assignees.map((initials, index) => <span className="avatar small" key={index} title={initialTask.assigneeNames?.[index]}>{initials}</span>)
+              : <span className="avatar small">—</span>}</span>
+              <span><small>{t(initialTask.assigneeIds?.length > 1 ? 'Wykonawcy' : 'Osoba odpowiedzialna')}</small><strong>{assignedName || t('Nie przypisano')}</strong></span></div>
           </div>
           <TaskComments taskId={initialTask.id} onLoad={onLoadComments} onAdd={has(taskPerms, 'comment.write') ? onAddComment : null} onDelete={onDeleteComment} canDelete={canDeleteComment} />
           <div className="modal-actions"><button type="button" className="btn secondary" onClick={onClose}>{t('Zamknij')}</button>
@@ -142,8 +145,7 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
     if (!title.trim()) return;
     onSave({ title: title.trim(), description: description.trim(), priority, status, due,
       group: lockGroup && initialGroup ? initialGroup : group,
-      // The form edits one assignee; keep the others if the first one was not changed.
-      assigneeIds: assignee === (initialTask?.assigneeIds?.[0] || '') ? initialTask?.assigneeIds || [] : assignee ? [assignee] : [],
+      assigneeIds: assignees,
     }, initialTask?.id);
     onClose();
   }
@@ -162,7 +164,11 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
           <label>{t('Grupa')}<select value={lockGroup && initialGroup ? initialGroup : group} disabled={lockGroup} onChange={(event) => setGroup(event.target.value)}>
             {showNoGroup && <option value={NO_GROUP}>{content(NO_GROUP)}</option>}
             {groupNames.map((name) => <option key={name} value={name}>{content(name)}</option>)}</select></label>
-          <label className="full-field">{t('Osoba odpowiedzialna')}<select value={assignee} onChange={(event) => setAssignee(event.target.value)}><option value="">{t('Nie przypisano')}</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
+          <label className="full-field">{t('Wykonawcy')}
+            <select multiple value={assignees} onChange={(event) => setAssignees([...event.target.selectedOptions].map((option) => option.value))}>
+              {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+            </select>
+            <span className="field-hint">{t('Można wybrać kilka')} (Ctrl + klik)</span></label>
         </div>
         <div className="modal-actions"><button type="button" className="btn secondary" onClick={onClose}>{t('Anuluj')}</button><button className="btn primary" type="submit">{t('Zapisz zadanie')}</button></div>
       </form>

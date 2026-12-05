@@ -13,7 +13,7 @@ function useOutsideClick(ref, onOutside) {
 }
 
 export default function Header({ project, search, setSearch, toggleSidebar, onLogout, user, account, projectRole, searchResults, onPickTask, onOpenAccount }) {
-  const { t, content, language, toggleLanguage } = useLanguage();
+  const { t, content, nextLanguage, toggleLanguage } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [resultsOpen, setResultsOpen] = useState(false);
   const menuRef = useRef(null);
@@ -46,7 +46,7 @@ export default function Header({ project, search, setSearch, toggleSidebar, onLo
           </div>}
         </div>
         <button className="icon-btn" aria-label={t('Powiadomienia')} title={t('Powiadomienia')}><Bell size={18} /></button>
-        <button className="language-toggle" onClick={toggleLanguage} aria-label={t('Zmień język')} title={t('Zmień język')}><Languages size={16} /><span>{language === 'pl' ? 'EN' : 'PL'}</span></button>
+        <button className="language-toggle" onClick={toggleLanguage} aria-label={t('Zmień język')} title={t('Zmień język')}><Languages size={16} /><span>{nextLanguage.toUpperCase()}</span></button>
         <div className="user-menu" ref={menuRef}>
           <button type="button" className="avatar avatar-button" title={t('Moje konto')} onClick={() => setMenuOpen((value) => !value)}>{getInitials(user?.username)}</button>
           {menuOpen && <div className="dropdown account-menu">
