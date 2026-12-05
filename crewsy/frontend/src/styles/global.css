@@ -898,15 +898,64 @@ button {
 .auth-brand-row { display: flex; align-items: flex-start; justify-content: space-between; }
 .auth-brand-row .auth-brand { margin-bottom: 34px; }
 
-.board-state { min-height: 180px; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
-.board-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+
+/* Comments in the task details modal */
+.detail-description.comment-item { min-height: 0; padding: 10px 12px; margin-bottom: 8px; }
+.comment-item .task-top { margin-bottom: 4px; }
+.comment-item small { color: var(--muted); }
+.comment-form .modal-actions { margin-top: 8px; }
+
+/* Invite link shown on the members page */
+.invite-link { grid-column: 1/-1; display: flex; gap: 8px; align-items: center; }
+.invite-link input { flex: 1; }
+.group-card-actions { grid-column: 1/-1; margin-top: 4px; flex-wrap: wrap; }
+.group-card-actions .group-open { flex: 1; margin-top: 0; }
+
+/* Dynamic roles */
+.role-editor { display: grid; gap: 10px; padding: 12px 16px 16px; }
+.detail-section .role-editor { padding: 0; }
+.role-row { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel2); }
+.role-row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.perm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.perm-chip { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+.role-form { display: grid; gap: 10px; }
+.role-form label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; }
+.perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+.perm-check { display: flex !important; align-items: center; gap: 8px !important; color: var(--text) !important; font-size: 12px !important; cursor: pointer; }
+.perm-check input { width: auto; height: auto; margin: 0; }
+.group-manage-modal { max-width: 720px; max-height: 90vh; overflow-y: auto; }
+.compact-row { padding: 8px 0; }
+.add-member-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.add-member-row select, .add-member-row input { flex: 1; min-width: 150px; height: 36px; }
+.task-card.locked { cursor: default; }
+.comment-count { display: inline-flex; align-items: center; gap: 4px; color: inherit; font-size: inherit; padding: 0; }
+select.detail-status { cursor: pointer; width: auto; height: auto; padding: 3px 8px; margin: 0; }
+
+/* Search dropdown and user menu */
+.search-wrap, .user-menu { position: relative; }
+.dropdown { position: absolute; top: calc(100% + 6px); z-index: 50; min-width: 280px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+.search-results { left: 0; right: 0; }
+.account-menu { right: 0; width: 280px; }
+.dropdown-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit; font-size: 13px; }
+.dropdown-item:hover { background: var(--panel2); }
+.dropdown-item .activity-copy { display: grid; }
+.dropdown-item .activity-copy span { color: var(--muted); font-size: 11px; }
+.dropdown-empty { padding: 8px 10px; color: var(--muted); font-size: 12px; }
+.avatar-button { border: 0; cursor: pointer; font: inherit; }
+.account-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.account-head > div:last-child { display: grid; }
+.account-head span { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.account-info { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 4px 10px 8px; font-size: 12px; }
+.account-info dt { color: var(--muted); }
+.account-info dd { margin: 0; overflow-wrap: anywhere; }
+.account-info .mono { font-family: monospace; font-size: 11px; }
+
+/* From the task-board PR (#9): multi-assignee select and assignee avatars in task details */
 .modal select[multiple] { height: 112px; padding: 6px 9px; }
 .field-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; font-weight: 400; }
 .task-detail-meta > div:has(.assignees) { align-items: flex-start; }
 .task-detail-meta .assignees { flex: 0 0 auto; }
 .task-detail-meta > div > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
-  .board-error { align-items: flex-start; }
   .task-detail-meta { grid-template-columns: 1fr; }
 }
-

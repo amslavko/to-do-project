@@ -7,8 +7,8 @@ export default function Dashboard({ tasks, groups, members, onOpenTask }) {
   const done = tasks.filter((task) => task.status === 'done').length;
   const active = tasks.filter((task) => task.status !== 'done').length;
   const progress = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-  const upcoming = tasks.filter((task) => task.due_at && task.status !== 'done')
-    .sort((left, right) => new Date(left.due_at) - new Date(right.due_at)).slice(0, 4);
+  const upcoming = tasks.filter((task) => task.due && task.status !== 'done')
+    .sort((left, right) => new Date(left.due) - new Date(right.due)).slice(0, 4);
   const statusLabel = { todo: t('Do zrobienia'), in_progress: t('W trakcie'), done: t('Gotowe') };
 
   return (
@@ -29,8 +29,8 @@ export default function Dashboard({ tasks, groups, members, onOpenTask }) {
           <div className="panel-head"><div><h2>{t('Najnowsze zadania')}</h2><span>{t('Kliknij zadanie, aby zobaczyć pełny opis')}</span></div><Activity size={18} /></div>
           {tasks.slice(0, 6).map((task) => <button type="button" className="activity activity-button" key={task.id} onClick={() => onOpenTask(task)}>
             <span className={`status-dot ${task.status}`} />
-            <span className="activity-copy"><strong>{content(task.title)}</strong><span>{statusLabel[task.status] || task.status} · {content(task.group_name || t('Bez grupy'))}</span></span>
-            <small>{task.priority === 'high' ? t('Wysoki') : task.priority === 'low' ? t('Niski') : t('Średni')}</small>
+            <span className="activity-copy"><strong>{content(task.title)}</strong><span>{statusLabel[task.status] || task.status} · {content(task.group)}</span></span>
+            <small>{task.priority === 'critical' ? t('Krytyczny') : task.priority === 'high' ? t('Wysoki') : task.priority === 'low' ? t('Niski') : t('Średni')}</small>
           </button>)}
           {!tasks.length && <div className="empty-state compact"><CircleCheck size={22} /><span>{t('W tym projekcie nie ma jeszcze zadań.')}</span></div>}
         </div>
@@ -38,8 +38,8 @@ export default function Dashboard({ tasks, groups, members, onOpenTask }) {
           <div className="panel-head"><div><h2>{t('Wkrótce do wykonania')}</h2><span>{t('Niezakończone zadania z terminem')}</span></div><Clock3 size={18} /></div>
           {upcoming.map((task) => <button type="button" className="activity activity-button" key={task.id} onClick={() => onOpenTask(task)}>
             <span className={`status-dot ${task.status}`} />
-            <span className="activity-copy"><strong>{content(task.title)}</strong><span>{content(task.group_name || t('Bez grupy'))}</span></span>
-            <small>{new Date(task.due_at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</small>
+            <span className="activity-copy"><strong>{content(task.title)}</strong><span>{content(task.group)}</span></span>
+            <small>{new Date(task.due).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</small>
           </button>)}
           {!upcoming.length && <div className="empty-state compact"><span>{t('Brak zbliżających się terminów.')}</span></div>}
         </div>

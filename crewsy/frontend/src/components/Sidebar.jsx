@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LayoutDashboard, KanbanSquare, Users, Layers3, Plus, X, ChevronDown } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { getInitials } from '../api/localStore';
 
 const items = [
   ['overview', 'Przegląd', LayoutDashboard],
@@ -9,7 +10,7 @@ const items = [
   ['members', 'Uczestnicy', Users],
 ];
 
-export default function Sidebar({ page, setPage, open, close, project, projects = [], onSelectProject, onCreateProject }) {
+export default function Sidebar({ page, setPage, open, close, project, projects = [], onSelectProject, onCreateProject, user }) {
   const { t } = useLanguage();
   const [projectFormOpen, setProjectFormOpen] = useState(false);
   const [name, setName] = useState('');
@@ -49,7 +50,7 @@ export default function Sidebar({ page, setPage, open, close, project, projects 
         <div className="workspace-caption">{project.description || t('Projekt zespołowy')}</div>
         <button className="nav-item" onClick={() => { setPage('members'); close(); }}><Users size={18} /><span>{t('Role i dostęp')}</span></button>
       </div>
-      <div className="side-bottom"><div className="mini-avatar">ME</div><div><strong>{t('Moje konto')}</strong><span>{t('Tryb demo')}</span></div></div>
+      <div className="side-bottom"><div className="mini-avatar">{getInitials(user?.username)}</div><div><strong>{user?.username || t('Moje konto')}</strong><span>{user?.email || ''}</span></div></div>
     </aside>
   );
 }

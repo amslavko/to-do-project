@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import db
 from app.api_utils import ApiError, load_json, clean_name
-from app.models import Group, GroupRole, GroupMember, GroupInvite, Task
+from app.models import Group, GroupRole, GroupMember, GroupInvite, ProjectMember, Task
 from app.permissions import (
     GROUP_PERMISSIONS, create_default_group_roles,
     require_project_member, require_project_permission,
@@ -55,6 +55,13 @@ class MemberRoleSchema(Schema):
     class Meta:
         unknown = EXCLUDE
     role_id = fields.UUID(required=True)
+
+
+class AddMemberSchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+    user_id = fields.UUID(required=True)
+    role_id = fields.UUID(load_default=None)   # не указан -> роль «Member»
 
 
 # ---------- сериализаторы (превращают объект БД в словарь для JSON) ----------
@@ -135,10 +142,27 @@ def _role_name_taken(group_id, name, exclude_id=None):
 @groups_bp.route('/project/<uuid:project_id>', methods=['GET'])
 @jwt_required()
 def list_groups(project_id):
-    """Все группы проекта. Смотреть может любой участник проекта."""
-    _, project, _ = require_project_member(project_id)
+    """Все группы проекта. Смотреть может любой участник проекта.
+    В каждой группе — мои права в ней (права проекта + роль в группе) и моя роль в группе."""
+    user, project, me = require_project_member(project_id)
+    project_perms = role_permissions(me.role)
+    mine = {
+        gm.group_id: gm for gm in GroupMember.query
+        .join(Group, Group.id == GroupMember.group_id)
+        .filter(Group.project_id == project.id, GroupMember.user_id == user.id)
+    }
     groups = sorted(project.groups, key=lambda g: g.created_at)
-    return jsonify([_group_dict(g) for g in groups])
+    result = []
+    for g in groups:
+        gm = mine.get(g.id)
+        perms = project_perms | (role_permissions(gm.role) if gm else set())
+        result.append({
+            **_group_dict(g),
+            "members_count": len(g.members),
+            "my_role": gm.role.name if gm else None,
+            "my_permissions": sorted(perms),
+        })
+    return jsonify(result)
 
 
 # 2. Создание группы
@@ -202,12 +226,16 @@ def update_group(group_id):
 @groups_bp.route('/<uuid:group_id>', methods=['DELETE'])
 @jwt_required()
 def delete_group(group_id):
-    """Удалить группу. Задачи группы НЕ удаляются — они становятся задачами проекта."""
+    """Удалить группу ВМЕСТЕ с её задачами (и их комментариями/исполнителями).
+    Фронтенд перед этим переспрашивает пользователя."""
     _, group, _ = require_group_permission(group_id, "group.delete")
-    Task.query.filter_by(group_id=group.id).update({"group_id": None})   # задачи остаются!
+    tasks = Task.query.filter_by(group_id=group.id).all()
+    for task in tasks:
+        db.session.delete(task)          # ORM-каскад удалит комментарии и назначения
+    db.session.flush()
     db.session.delete(group)
     db.session.commit()
-    return jsonify({"deleted": True})
+    return jsonify({"deleted": True, "deleted_tasks": len(tasks)})
 
 
 # ============================== роли группы ==============================
@@ -287,6 +315,38 @@ def delete_role(group_id, role_id):
 
 
 # ============================== участники группы ==============================
+
+# 10a. Добавить участника проекта в группу (без ссылки-приглашения)
+@groups_bp.route('/<uuid:group_id>/members', methods=['POST'])
+@jwt_required()
+def add_member(group_id):
+    """Добавить в группу человека, который уже состоит в проекте. Нужно member.manage в группе."""
+    _, group, perms = require_group_permission(group_id, "member.manage")
+    data = load_json(AddMemberSchema())
+
+    if ProjectMember.query.filter_by(project_id=group.project_id, user_id=data['user_id']).first() is None:
+        raise ApiError("User must be a project member", 400)
+    if GroupMember.query.filter_by(group_id=group.id, user_id=data['user_id']).first():
+        raise ApiError("User is already a member of this group", 409)
+
+    if data['role_id'] is None:
+        role = GroupRole.query.filter(
+            GroupRole.group_id == group.id, func.lower(GroupRole.name) == "member").first()
+        if role is None:
+            raise ApiError("There is no 'Member' role here — pass role_id explicitly", 400)
+    else:
+        role = _get_role_or_404(group, data['role_id'])
+    ensure_can_grant(perms, role_permissions(role))
+
+    member = GroupMember(group=group, user_id=data['user_id'], role=role)
+    db.session.add(member)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise ApiError("User is already a member of this group", 409)
+    return jsonify(_member_dict(member)), 201
+
 
 # 10. Смена роли участника группы
 @groups_bp.route('/<uuid:group_id>/members/<uuid:user_id>', methods=['PATCH'])

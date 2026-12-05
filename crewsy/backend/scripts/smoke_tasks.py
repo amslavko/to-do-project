@@ -13,6 +13,10 @@
              в группе только task.complete и comment.write
   viewer   — обычный Member проекта: может только смотреть
   stranger — не участник проекта вообще
+
+Видимость (шаг 9): сначала проверяем, что без task.view_all человек видит только свои задачи
+(где он исполнитель/автор), потом выдаём роли проекта «Member» право task.view_all — и дальше
+viewer и worker видят все задачи проекта, как в старом сценарии.
 """
 import json
 import os
@@ -149,13 +153,34 @@ check("Member проекта без прав создаёт -> 403", status == 4
 status, _ = call("POST", f"/api/projects/{pid}/tasks", {"title": "x", "group_id": gb}, worker)
 check("участник группы без task.create создаёт -> 403", status == 403)
 
-print("--- просмотр одной задачи")
-status, got = call("GET", f"/api/tasks/{t2['id']}", token=viewer)
-check("участник проекта видит задачу -> 200", status == 200 and got["id"] == t2["id"], got)
-check("my_permissions у viewer пустой", status == 200 and got["my_permissions"] == [], got)
+print("--- видимость: без task.view_all видны только свои задачи")
+status, _ = call("GET", f"/api/tasks/{t2['id']}", token=viewer)
+check("viewer без task.view_all не видит чужую задачу -> 404", status == 404)
+status, page = call("GET", f"/api/projects/{pid}/tasks", token=viewer)
+check("viewer без task.view_all: список пуст", status == 200 and page["total"] == 0, page)
+status, page = call("GET", f"/api/projects/{pid}/tasks", token=worker)
+check("worker видит только задачу, где он исполнитель",
+      status == 200 and [t["id"] for t in page["items"]] == [t2["id"]], page)
+check("в списке у задачи есть my_permissions",
+      status == 200 and sorted(page["items"][0]["my_permissions"]) == ["comment.write", "task.complete"], page)
 status, got = call("GET", f"/api/tasks/{t2['id']}", token=worker)
 check("my_permissions у worker = права группы",
       status == 200 and sorted(got["my_permissions"]) == ["comment.write", "task.complete"], got)
+status, _ = call("GET", f"/api/tasks/{t3['id']}", token=worker)
+check("worker не видит задачу другой группы -> 404", status == 404)
+
+status, roles = call("GET", f"/api/projects/{pid}/roles", token=owner)
+member_role = next(r for r in roles if r["name"] == "Member")
+status, _ = call("PATCH", f"/api/projects/{pid}/roles/{member_role['id']}", {"permissions": ["task.view_all"]}, owner)
+check("выдать роли проекта Member право task.view_all", status == 200)
+
+print("--- просмотр одной задачи")
+status, got = call("GET", f"/api/tasks/{t2['id']}", token=viewer)
+check("участник проекта видит задачу -> 200", status == 200 and got["id"] == t2["id"], got)
+check("my_permissions у viewer = только task.view_all", status == 200 and got["my_permissions"] == ["task.view_all"], got)
+status, got = call("GET", f"/api/tasks/{t2['id']}", token=worker)
+check("my_permissions у worker = права группы + task.view_all",
+      status == 200 and sorted(got["my_permissions"]) == ["comment.write", "task.complete", "task.view_all"], got)
 status, got = call("GET", f"/api/tasks/{t2['id']}", token=owner)
 check("comments_count есть и равен 0", status == 200 and got["comments_count"] == 0, got)
 status, _ = call("GET", f"/api/tasks/{t2['id']}", token=stranger)
@@ -312,11 +337,11 @@ check("после удаления -> 404", status == 404)
 print("--- связь с группами и проектами")
 status, _ = call("DELETE", f"/api/groups/{gd}", token=owner)
 check("удалить группу", status == 200)
-status, got = call("GET", f"/api/tasks/{t3['id']}", token=owner)
-check("задача удалённой группы осталась, group_id = null", status == 200 and got["group_id"] is None, got)
+status, _ = call("GET", f"/api/tasks/{t3['id']}", token=owner)
+check("задача удалённой группы удалена вместе с ней -> 404", status == 404)
 status, _ = call("DELETE", f"/api/projects/{pid}/members/{worker_id}", token=owner)
 check("исключить worker из проекта", status == 200)
-status, _ = call("GET", f"/api/tasks/{t3['id']}", token=worker)
+status, _ = call("GET", f"/api/tasks/{t1['id']}", token=worker)
 check("исключённый больше не видит задачи -> 404", status == 404)
 status, _ = call("DELETE", f"/api/projects/{pid}", token=owner)
 check("удалить проект вместе с задачами", status == 200)

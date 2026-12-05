@@ -5,7 +5,13 @@
   * Роль проекта действует на ВЕСЬ проект, включая все его группы.
   * Роль группы действует только внутри этой группы.
   * Итоговые права человека в группе = права его роли в проекте + права его роли в группе.
-  * Любой участник проекта может ПРОСМАТРИВАТЬ проект, группы и задачи (только чтение).
+  * Любой участник проекта может ПРОСМАТРИВАТЬ проект и группы (только чтение).
+  * Задачи видны не всем (шаг 9). Человек видит задачу, если:
+      - у него есть право "task.view_all" для этой задачи (в роли проекта — все задачи проекта,
+        в роли группы — все задачи этой группы), или
+      - он исполнитель задачи, или
+      - он её создал.
+    Чужую невидимую задачу API не выдаёт (404), как будто её нет.
   * Права на задачу = права в проекте + права в группе задачи (если задача в группе и человек в ней состоит).
   * Не участнику проекта мы отвечаем 404, а не 403 — чтобы не раскрывать, что проект существует.
 """
@@ -27,14 +33,14 @@ PROJECT_PERMISSIONS = [
     "project.edit", "project.delete",
     "role.manage", "member.manage", "invite.create",
     "group.create", "group.edit", "group.delete",
-    "task.create", "task.edit", "task.delete", "task.assign",
+    "task.view_all", "task.create", "task.edit", "task.delete", "task.assign",
     "task.complete", "comment.write",
 ]
 
 # Права на уровне группы (действуют только внутри своей группы)
 GROUP_PERMISSIONS = [
     "role.manage", "member.manage", "invite.create",
-    "task.create", "task.edit", "task.delete", "task.assign",
+    "task.view_all", "task.create", "task.edit", "task.delete", "task.assign",
     "task.complete", "comment.write",
 ]
 
@@ -170,9 +176,16 @@ def effective_task_permissions(task, user, project_member):
     return perms
 
 
+def can_view_task(task, user, perms):
+    """Видит ли человек задачу: право task.view_all, или он исполнитель, или автор."""
+    if "task.view_all" in perms or task.created_by == user.id:
+        return True
+    return any(a.user_id == user.id for a in task.assignees)
+
+
 def require_task_access(task_id):
-    """Любой участник проекта, которому принадлежит задача (просмотр).
-    Возвращает (user, task, project_member). Не участнику — 404."""
+    """Участник проекта, которому ВИДНА задача (см. can_view_task).
+    Возвращает (user, task, project_member). Не участнику и тому, кому задача не видна, — 404."""
     user = current_user()
     task = db.session.get(Task, task_id)
     member = None
@@ -180,6 +193,8 @@ def require_task_access(task_id):
         member = ProjectMember.query.filter_by(
             project_id=task.project_id, user_id=user.id).first()
     if task is None or member is None:
+        raise ApiError("Task not found", 404)
+    if not can_view_task(task, user, effective_task_permissions(task, user, member)):
         raise ApiError("Task not found", 404)
     return user, task, member
 

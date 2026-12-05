@@ -10,7 +10,8 @@
 
 Права на задачу = права роли в проекте + права роли в группе задачи
 (см. effective_task_permissions в permissions.py). Задача без группы — только права проекта.
-Смотреть задачи может любой участник проекта; не участнику отвечаем 404.
+Видимость (шаг 9): задачу видит тот, у кого есть task.view_all для неё, её исполнитель или автор.
+Невидимую задачу API не отдаёт (404), из списка она отфильтровывается.
 """
 import uuid
 from datetime import timezone
@@ -25,7 +26,7 @@ from sqlalchemy.orm import selectinload
 
 from app import db
 from app.api_utils import ApiError, load_json, int_arg
-from app.models import Group, ProjectMember, Task, TaskAssignee, Comment
+from app.models import Group, GroupMember, ProjectMember, Task, TaskAssignee, Comment
 from app.models.base import utcnow
 from app.permissions import (
     require_project_member, effective_group_permissions, effective_task_permissions,
@@ -134,8 +135,21 @@ def _comment_counts(task_ids):
     return {task_id: count for task_id, count in rows}
 
 
-def _task_response(task):
-    return _task_dict(task, _comment_counts([task.id]).get(task.id, 0))
+def _task_response(task, perms=None):
+    data = _task_dict(task, _comment_counts([task.id]).get(task.id, 0))
+    if perms is not None:
+        data["my_permissions"] = sorted(perms)
+    return data
+
+
+def _my_group_permissions(project, user, project_perms):
+    """{group_id: права проекта + права роли в группе} для групп проекта, где я состою."""
+    rows = (
+        GroupMember.query.join(Group, Group.id == GroupMember.group_id)
+        .filter(Group.project_id == project.id, GroupMember.user_id == user.id)
+        .all()
+    )
+    return {gm.group_id: project_perms | role_permissions(gm.role) for gm in rows}
 
 
 def _as_utc(dt):
@@ -248,9 +262,21 @@ def _order_by(sort):
 def list_tasks(project_id):
     """Список задач проекта с фильтрами, поиском, сортировкой и пагинацией.
     Смотреть может любой участник проекта. Ответ: {items, page, limit, total}."""
-    user, project, _ = require_project_member(project_id)
+    user, project, me = require_project_member(project_id)
+    project_perms = role_permissions(me.role)
+    group_perms = _my_group_permissions(project, user, project_perms)
 
     query = Task.query.filter(Task.project_id == project.id)
+
+    # Видимость: без task.view_all в проекте — только задачи групп, где у меня есть
+    # task.view_all, плюс те, где я исполнитель или автор.
+    if "task.view_all" not in project_perms:
+        visible = [Task.created_by == user.id,
+                   Task.assignees.any(TaskAssignee.user_id == user.id)]
+        view_groups = [gid for gid, perms in group_perms.items() if "task.view_all" in perms]
+        if view_groups:
+            visible.append(Task.group_id.in_(view_groups))
+        query = query.filter(or_(*visible))
 
     statuses = _arg_list("status", STATUSES)
     if statuses:
@@ -301,7 +327,11 @@ def list_tasks(project_id):
     )
     counts = _comment_counts([t.id for t in tasks])
     return jsonify({
-        "items": [_task_dict(t, counts.get(t.id, 0)) for t in tasks],
+        "items": [
+            {**_task_dict(t, counts.get(t.id, 0)),
+             "my_permissions": sorted(group_perms.get(t.group_id, project_perms))}
+            for t in tasks
+        ],
         "page": page,
         "limit": limit,
         "total": total,
@@ -339,7 +369,7 @@ def create_task(project_id):
     for uid in assignee_ids:
         db.session.add(TaskAssignee(task=task, user_id=uid))
     db.session.commit()
-    return jsonify(_task_response(task)), 201
+    return jsonify(_task_response(task, effective_task_permissions(task, user, me))), 201
 
 
 @tasks_bp.route('/tasks/<uuid:task_id>', methods=['GET'])
@@ -348,7 +378,7 @@ def get_task(task_id):
     """Задача с исполнителями + мои права на неё (по ним фронтенд прячет кнопки)."""
     user, task, member = require_task_access(task_id)
     perms = effective_task_permissions(task, user, member)
-    return jsonify({**_task_response(task), "my_permissions": sorted(perms)})
+    return jsonify(_task_response(task, perms))
 
 
 @tasks_bp.route('/tasks/<uuid:task_id>', methods=['PATCH'])
@@ -385,7 +415,7 @@ def update_task(task_id):
             task.group_id = new_id
 
     db.session.commit()
-    return jsonify(_task_response(task))
+    return jsonify(_task_response(task, effective_task_permissions(task, user, member)))
 
 
 @tasks_bp.route('/tasks/<uuid:task_id>/status', methods=['PATCH'])

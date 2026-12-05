@@ -14,4 +14,6 @@ COPY . .
 
 EXPOSE 5000
 
-CMD ["flask", "run", "--host=0.0.0.0", "--port=5000"]
+# entrypoint.sh: "flask db upgrade" + "flask run". Run through sh so it works
+# even if the file loses its exec bit / gets CRLF line endings on Windows.
+CMD ["sh", "-c", "sed 's/\r$//' entrypoint.sh | sh"]

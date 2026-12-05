@@ -86,6 +86,10 @@ invite = must(201, "POST", f"/api/groups/{group['id']}/invites", None, owner)
 must(200, "POST", f"/api/groups/invites/{invite['token']}/accept", None, worker)
 invite = must(201, "POST", f"/api/projects/{pid}/invites", None, owner)
 must(200, "POST", f"/api/projects/invites/{invite['token']}/accept", None, viewer)
+# Шаг 9: задачи видны только с правом task.view_all — даём его роли проекта «Member»,
+# чтобы viewer и worker видели все задачи (проверяем здесь права на комментарии, а не видимость).
+member_role = next(r for r in must(200, "GET", f"/api/projects/{pid}/roles", None, owner) if r["name"] == "Member")
+must(200, "PATCH", f"/api/projects/{pid}/roles/{member_role['id']}", {"permissions": ["task.view_all"]}, owner)
 
 group_task = must(201, "POST", f"/api/projects/{pid}/tasks", {"title": "Задача группы", "group_id": group["id"]}, owner)
 plain_task = must(201, "POST", f"/api/projects/{pid}/tasks", {"title": "Задача проекта"}, owner)

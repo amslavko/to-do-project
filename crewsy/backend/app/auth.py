@@ -1,16 +1,17 @@
 """Регистрация и логин. Эндпоинты строго по OpenAPI-контракту:
   POST /api/auth/register -> {user: {id, username, email}, token}
   POST /api/auth/login    -> {user: {id, username, email}, token}
+  GET  /api/auth/me       -> {id, username, email, created_at, projects_count}  (нужен токен)
 Ошибки всегда в формате {"error": "..."}.
 """
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import create_access_token
+from flask_jwt_extended import create_access_token, jwt_required
 from marshmallow import Schema, fields, validate, ValidationError, EXCLUDE
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from app import db
-from app.models import User
+from app.models import User, ProjectMember
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -101,3 +102,18 @@ def login():
         return _error("Invalid email or password", 401)
 
     return _auth_response(user)
+
+
+@auth_bp.route('/me', methods=['GET'])
+@jwt_required()
+def me():
+    """Данные своего аккаунта — для меню пользователя на фронтенде."""
+    from app.permissions import current_user   # здесь, чтобы не было циклического импорта
+    user = current_user()
+    return jsonify({
+        "id": str(user.id),
+        "username": user.username,
+        "email": user.email,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
+        "projects_count": ProjectMember.query.filter_by(user_id=user.id).count(),
+    })
