@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarDays, Pencil, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { has } from '../permissions';
+import TagInput, { TagList, addTags } from './TagInput';
 
 const NO_GROUP = 'General';
 
@@ -61,7 +62,7 @@ function TaskComments({ taskId, onLoad, onAdd, onDelete, canDelete }) {
 }
 
 export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo', initialTask = null, initialMode = 'create', initialGroup = '', lockGroup = false, members = [],
-  groupOptions = { create: { groups: [], noGroup: true }, edit: { groups: [], noGroup: true } },
+  groupOptions = { create: { groups: [], noGroup: true }, edit: { groups: [], noGroup: true } }, tagSuggestions = [],
   onLoadComments, onAddComment, onDeleteComment, canDeleteComment, onChangeStatus }) {
   const { t, content, locale } = useLanguage();
   const [mode, setMode] = useState(initialMode);
@@ -73,6 +74,9 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
   const [group, setGroup] = useState(initialGroup || NO_GROUP);
   const [assignees, setAssignees] = useState([]);
   const [formError, setFormError] = useState('');
+  const [tags, setTags] = useState([]);
+  const [tagDraft, setTagDraft] = useState('');
+  const [tagError, setTagError] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -85,6 +89,7 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
     setGroup(initialTask ? initialTask.group || NO_GROUP
       : initialGroup || (groupOptions.create.noGroup ? NO_GROUP : groupOptions.create.groups[0]?.name || NO_GROUP));
     setAssignees(initialTask?.assigneeIds || []);
+    setTags(initialTask?.tags || []); setTagDraft(''); setTagError('');
   }, [open, initialTask, initialMode, initialStatus, initialGroup]);
 
   if (!open) return null;
@@ -118,6 +123,7 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
               </select>
               : <span className={`detail-status ${initialTask.status}`}>{statusLabel[initialTask.status] || initialTask.status}</span>}
           </div>
+          {initialTask.tags?.length > 0 && <div className="detail-section"><span className="detail-label">{t('Tagi')}</span><TagList tags={initialTask.tags} /></div>}
           <div className="detail-section"><span className="detail-label">{t('Opis')}</span><div className="detail-description">{content(initialTask.description?.trim() || t('Nie dodano jeszcze opisu.'))}</div></div>
           <div className="task-detail-meta">
             <div><CalendarDays size={16} /><span><small>{t('Termin')}</small><strong>{displayDate(initialTask.due)}</strong></span></div>
@@ -144,7 +150,10 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
   function submit(event) {
     event.preventDefault();
     if (!title.trim()) { setFormError(t('Pole nie może zawierać samych spacji.')); return; }
-    onSave({ title: title.trim(), description: description.trim(), priority, status, due,
+    // text still in the tag field counts as a tag too
+    const tagResult = tagDraft.trim() ? addTags(tags, tagDraft) : { tags, error: '' };
+    if (tagResult.error) { setTagError(t(tagResult.error)); return; }
+    onSave({ title: title.trim(), description: description.trim(), priority, status, due, tags: tagResult.tags,
       group: lockGroup && initialGroup ? initialGroup : group,
       assigneeIds: assignees,
     }, initialTask?.id);
@@ -160,6 +169,9 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
         {formError && <div className="auth-error" role="alert">{formError}</div>}
         <label>{t('Opis')}<textarea rows="5" maxLength={2000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t('Dodaj szczegóły, wymagania i kryteria akceptacji')} />
           <span className="field-hint">{description.length} / 2000</span></label>
+        <div className="form-field">{t('Tagi')}
+          <TagInput tags={tags} onChange={setTags} draft={tagDraft} onDraftChange={setTagDraft}
+            error={tagError} onError={setTagError} suggestions={tagSuggestions} /></div>
         <div className="form-grid">
           <label>{t('Priorytet')}<select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">{t('Niski')}</option><option value="medium">{t('Średni')}</option><option value="high">{t('Wysoki')}</option><option value="critical">{t('Krytyczny')}</option></select></label>
           <label>{t('Status')}<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="todo">{t('Do zrobienia')}</option><option value="in_progress">{t('W trakcie')}</option><option value="done">{t('Gotowe')}</option></select></label>

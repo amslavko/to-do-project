@@ -12,7 +12,10 @@
 (см. effective_task_permissions в permissions.py). Задача без группы — только права проекта.
 Видимость (шаг 9): задачу видит тот, у кого есть task.view_all для неё, её исполнитель или автор.
 Невидимую задачу API не отдаёт (404), из списка она отфильтровывается.
+Шаг 10: у задач есть хештеги (tags) и история статусов (GET /api/tasks/{id}/history) —
+это данные для будущих рекомендаций (docs/ml-recommendations-plan.md).
 """
+import re
 import uuid
 from datetime import timezone
 
@@ -26,7 +29,9 @@ from sqlalchemy.orm import selectinload
 
 from app import db
 from app.api_utils import ApiError, load_json, int_arg
-from app.models import Group, GroupMember, ProjectMember, Task, TaskAssignee, Comment
+from app.models import (
+    Group, GroupMember, ProjectMember, Task, TaskAssignee, Comment, Tag, TaskTag, TaskStatusEvent,
+)
 from app.models.base import utcnow
 from app.permissions import (
     require_project_member, effective_group_permissions, effective_task_permissions,
@@ -39,6 +44,10 @@ STATUSES = ["todo", "in_progress", "done"]
 PRIORITIES = ["low", "medium", "high", "critical"]
 PRIORITY_RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
 SORT_FIELDS = ["created_at", "due_at", "priority"]
+MAX_TAGS_PER_TASK = 10
+TAG_MAX_LENGTH = 30
+# тег начинается с буквы/цифры, дальше буквы, цифры и . + # - _  (c#, node.js, ci-cd, c++)
+TAG_PATTERN = re.compile(r"[^\W_][\w.+#-]*")
 
 
 # ============================== схемы запросов ==============================
@@ -53,6 +62,7 @@ class TaskCreateSchema(Schema):
     priority = fields.Str(validate=validate.OneOf(PRIORITIES), load_default="medium")
     due_at = fields.DateTime(allow_none=True, load_default=None)
     assignee_ids = fields.List(fields.UUID(), load_default=list)
+    tags = fields.List(fields.Str(), load_default=list)
 
 
 class TaskUpdateSchema(Schema):
@@ -66,6 +76,7 @@ class TaskUpdateSchema(Schema):
     priority = fields.Str(validate=validate.OneOf(PRIORITIES))
     status = fields.Str(validate=validate.OneOf(STATUSES))
     due_at = fields.DateTime(allow_none=True)
+    tags = fields.List(fields.Str())          # весь новый список тегов (заменяет старый)
 
 
 class StatusSchema(Schema):
@@ -103,6 +114,7 @@ def _task_dict(task, comments_count=0):
         "created_at": _iso(task.created_at),
         "completed_at": _iso(task.completed_at),
         "comments_count": comments_count,
+        "tags": sorted(link.tag.name for link in task.tag_links),
         "assignees": [
             {"user_id": str(a.user_id), "username": a.user.username}
             for a in assignees
@@ -117,6 +129,16 @@ def _assignee_dict(assignee):
         "user_id": str(assignee.user_id),
         "username": assignee.user.username,
         "assigned_at": _iso(assignee.assigned_at),
+    }
+
+
+def _event_dict(event):
+    return {
+        "from_status": event.from_status,
+        "to_status": event.to_status,
+        "user_id": str(event.user_id) if event.user_id else None,
+        "username": event.user.username if event.user else None,
+        "created_at": _iso(event.created_at),
     }
 
 
@@ -200,13 +222,63 @@ def _check_assignees(project, user_ids):
     return unique
 
 
-def _set_status(task, status):
-    """Меняет статус и ведёт completed_at: при done ставим время, при выходе из done — сбрасываем."""
-    if status == "done" and task.status != "done":
-        task.completed_at = utcnow()
-    elif status != "done":
-        task.completed_at = None
+def _set_status(task, status, user):
+    """Меняет статус и ведёт completed_at: при done ставим время, при выходе из done — сбрасываем.
+    Каждая настоящая смена статуса пишется в историю (task_status_events)."""
+    if status == task.status:
+        return
+    now = utcnow()
+    task.completed_at = now if status == "done" else None
+    db.session.add(TaskStatusEvent(task=task, user_id=user.id, from_status=task.status,
+                                   to_status=status, created_at=now))
     task.status = status
+
+
+# ---------- хештеги ----------
+
+def normalize_tag(value):
+    """'  #Docker ' -> 'docker', 'CI CD' -> 'ci-cd'. Пустой или кривой тег -> None."""
+    name = re.sub(r"\s+", "-", (value or "").strip().lstrip("#").strip()).lower()
+    if not name or len(name) > TAG_MAX_LENGTH or not TAG_PATTERN.fullmatch(name):
+        return None
+    return name
+
+
+def _clean_tags(values):
+    """Список тегов из запроса -> нормализованный список без дублей (порядок сохраняется)."""
+    names, bad = [], []
+    for value in values:
+        name = normalize_tag(value)
+        if name is None:
+            bad.append(value)
+        elif name not in names:
+            names.append(name)
+    if bad:
+        raise ApiError(f"Invalid tag: up to {TAG_MAX_LENGTH} characters, letters, digits and . + # - _",
+                       400, invalid=bad)
+    if len(names) > MAX_TAGS_PER_TASK:
+        raise ApiError(f"Too many tags: at most {MAX_TAGS_PER_TASK} per task", 400)
+    return names
+
+
+def _set_tags(task, project, names):
+    """Ставит задаче ровно эти теги. Недостающие теги создаются в проекте,
+    теги, которые больше нигде не используются, удаляются."""
+    current = {link.tag.name: link for link in task.tag_links}
+    removed = [link.tag for name, link in current.items() if name not in names]
+    for name, link in current.items():
+        if name not in names:
+            task.tag_links.remove(link)          # delete-orphan удалит строку task_tags
+    missing = [name for name in names if name not in current]
+    if missing:
+        existing = {t.name: t for t in Tag.query.filter(Tag.project_id == project.id, Tag.name.in_(missing))}
+        for name in missing:
+            tag = existing.get(name) or Tag(project_id=project.id, name=name)
+            task.tag_links.append(TaskTag(tag=tag))
+    db.session.flush()
+    for tag in removed:
+        if not TaskTag.query.filter_by(tag_id=tag.id).first():
+            db.session.delete(tag)
 
 
 # ---------- разбор параметров списка (?status=todo,done&q=...) ----------
@@ -292,6 +364,12 @@ def list_tasks(project_id):
     elif group_arg:
         query = query.filter(Task.group_id == _arg_uuid("group_id", group_arg))
 
+    tag_arg = request.args.get("tag")
+    if tag_arg:
+        tag_names = [normalize_tag(v) for v in tag_arg.split(",") if v.strip()]
+        query = query.filter(Task.tag_links.any(
+            TaskTag.tag.has(Tag.name.in_([n for n in tag_names if n]))))
+
     assignee_arg = request.args.get("assignee_id")
     if assignee_arg:
         assignee_id = user.id if assignee_arg == "me" else _arg_uuid("assignee_id", assignee_arg)
@@ -319,7 +397,8 @@ def list_tasks(project_id):
 
     total = query.order_by(None).count()
     tasks = (
-        query.options(selectinload(Task.assignees).joinedload(TaskAssignee.user))
+        query.options(selectinload(Task.assignees).joinedload(TaskAssignee.user),
+                      selectinload(Task.tag_links).joinedload(TaskTag.tag))
         .order_by(*order)
         .offset((page - 1) * limit)
         .limit(limit)
@@ -355,6 +434,7 @@ def create_task(project_id):
     assignee_ids = _check_assignees(project, data['assignee_ids'])
     if assignee_ids and "task.assign" not in perms:
         raise ApiError("Forbidden: 'task.assign' permission required", 403)
+    tag_names = _clean_tags(data['tags'])
 
     task = Task(
         project=project,
@@ -368,6 +448,9 @@ def create_task(project_id):
     db.session.add(task)
     for uid in assignee_ids:
         db.session.add(TaskAssignee(task=task, user_id=uid))
+    db.session.add(TaskStatusEvent(task=task, user_id=user.id, from_status=None,
+                                   to_status=task.status or "todo", created_at=task.created_at or utcnow()))
+    _set_tags(task, project, tag_names)
     db.session.commit()
     return jsonify(_task_response(task, effective_task_permissions(task, user, me))), 201
 
@@ -404,7 +487,9 @@ def update_task(task_id):
     if 'due_at' in data:
         task.due_at = _as_utc(data['due_at'])
     if 'status' in data:
-        _set_status(task, data['status'])
+        _set_status(task, data['status'], user)
+    if 'tags' in data:
+        _set_tags(task, task.project, _clean_tags(data['tags']))
     if 'group_id' in data:
         new_group = _get_group_in_project(task.project, data['group_id'])
         new_id = new_group.id if new_group else None
@@ -429,7 +514,7 @@ def change_status(task_id):
         raise ApiError("Forbidden: 'task.complete' permission required", 403)
     data = load_json(StatusSchema())
 
-    _set_status(task, data['status'])
+    _set_status(task, data['status'], user)
     db.session.commit()
     return jsonify({
         "id": str(task.id),
@@ -446,6 +531,33 @@ def delete_task(task_id):
     db.session.delete(task)
     db.session.commit()
     return jsonify({"deleted": True})
+
+
+@tasks_bp.route('/tasks/<uuid:task_id>/history', methods=['GET'])
+@jwt_required()
+def task_history(task_id):
+    """История статусов задачи (от старых к новым). Видна тем, кому видна задача."""
+    _, task, _ = require_task_access(task_id)
+    return jsonify([_event_dict(e) for e in task.status_events])
+
+
+# ============================== хештеги ==============================
+
+@tasks_bp.route('/projects/<uuid:project_id>/tags', methods=['GET'])
+@jwt_required()
+def list_tags(project_id):
+    """Используемые теги проекта для подсказок в форме задачи: [{id, name, tasks_count}],
+    сначала самые используемые. Смотреть может любой участник проекта."""
+    _, project, _ = require_project_member(project_id)
+    rows = (
+        db.session.query(Tag, func.count(TaskTag.task_id))
+        .join(TaskTag, TaskTag.tag_id == Tag.id)          # только теги, которые где-то стоят
+        .filter(Tag.project_id == project.id)
+        .group_by(Tag.id)
+        .order_by(func.count(TaskTag.task_id).desc(), Tag.name)
+        .all()
+    )
+    return jsonify([{"id": str(tag.id), "name": tag.name, "tasks_count": count} for tag, count in rows])
 
 
 # ============================== исполнители ==============================

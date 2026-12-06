@@ -80,6 +80,7 @@ export const projects = {
   remove: (id) => api.delete(`/projects/${id}`),
   permissions: () => api.get('/projects/permissions'),
   roles: (id) => api.get(`/projects/${id}/roles`),
+  tags: (id) => api.get(`/projects/${id}/tags`),
   createRole: (id, body) => api.post(`/projects/${id}/roles`, body),
   updateRole: (id, roleId, body) => api.patch(`/projects/${id}/roles/${roleId}`, body),
   removeRole: (id, roleId) => api.delete(`/projects/${id}/roles/${roleId}`),
@@ -122,6 +123,7 @@ export const tasks = {
     }
   },
   get: (id) => api.get(`/tasks/${id}`),
+  history: (id) => api.get(`/tasks/${id}/history`),
   create: (projectId, body) => api.post(`/projects/${projectId}/tasks`, body),
   update: (id, body) => api.patch(`/tasks/${id}`, body),
   status: (id, status) => api.patch(`/tasks/${id}/status`, { status }),

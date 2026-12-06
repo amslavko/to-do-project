@@ -9,17 +9,20 @@ export default function ProjectPage({ tasks, onMoveTask, onDeleteTask, groups, m
   const [groupId, setGroupId] = useState('all');
   const [priority, setPriority] = useState('all');
   const [assigneeId, setAssigneeId] = useState('all');
+  const [tag, setTag] = useState('all');
+  const tagOptions = useMemo(() => [...new Set(tasks.flatMap((task) => task.tags || []))].sort(), [tasks]);
   const cols = [['todo', t('Do zrobienia')], ['in_progress', t('W trakcie')], ['done', t('Gotowe')]];
 
   const filtered = useMemo(() => tasks.filter((task) => {
-    const searchable = `${task.title} ${content(task.title)} ${task.description} ${content(task.description)}`.toLowerCase();
+    const searchable = `${task.title} ${content(task.title)} ${task.description} ${content(task.description)} ${(task.tags || []).map((name) => `#${name}`).join(' ')}`.toLowerCase();
     const matchesSearch = !search || searchable.includes(search.toLowerCase());
     const groupMatches = selectedGroup ? task.groupId === selectedGroup.id
       : groupId === 'all' || (groupId === 'none' ? !task.groupId : task.groupId === groupId);
     const assigneeMatches = assigneeId === 'all'
       || (assigneeId === 'none' ? !task.assigneeIds?.length : task.assigneeIds?.includes(assigneeId));
-    return matchesSearch && groupMatches && assigneeMatches && (priority === 'all' || task.priority === priority);
-  }), [tasks, search, groupId, priority, assigneeId, selectedGroup, content]);
+    const tagMatches = tag === 'all' || (task.tags || []).includes(tag);
+    return matchesSearch && groupMatches && assigneeMatches && tagMatches && (priority === 'all' || task.priority === priority);
+  }), [tasks, search, groupId, priority, assigneeId, tag, selectedGroup, content]);
 
   const move = (event, status) => {
     const id = event.dataTransfer.getData('task');
@@ -49,6 +52,9 @@ export default function ProjectPage({ tasks, onMoveTask, onDeleteTask, groups, m
           <select aria-label={t('Wykonawca')} value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
             <option value="all">{t('Wszyscy wykonawcy')}</option><option value="none">{t('Bez wykonawcy')}</option>
             {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select>
+          {tagOptions.length > 0 && <select aria-label={t('Tagi')} value={tag} onChange={(event) => setTag(event.target.value)}>
+            <option value="all">{t('Wszystkie tagi')}</option>
+            {tagOptions.map((name) => <option key={name} value={name}>#{name}</option>)}</select>}
         </div>
         <span className="muted"><Search size={14} /> {filtered.length} {t('z')} {tasks.length} {t('zadań')}</span>
       </div>

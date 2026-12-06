@@ -1,6 +1,7 @@
 import { CalendarDays, MessageSquare, Pencil, Trash2 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { has } from '../permissions';
+import { TagList } from './TagInput';
 
 const colors = { critical: 'red', high: 'red', medium: 'yellow', low: 'green' };
 
@@ -21,6 +22,7 @@ export default function TaskCard({ task, onOpen, onEdit, onDelete }) {
       </div>
       <button type="button" className="task-title-button" onClick={() => onOpen(task)}><h3>{content(task.title)}</h3></button>
       {task.description && <p className="task-card-description">{content(task.description)}</p>}
+      <TagList tags={task.tags} limit={3} />
       <div className="task-meta"><span><CalendarDays size={14} />{due}</span><button type="button" className="ghost comment-count" onClick={() => onOpen(task)} title={t('Komentarze')}><MessageSquare size={14} />{task.comments || 0}</button></div>
       <div className="task-bottom">
         <div className="assignees">{(task.assignees || []).map((value, index) => <span className="avatar small" key={value + index}>{value}</span>)}</div>

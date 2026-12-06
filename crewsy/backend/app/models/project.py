@@ -17,6 +17,7 @@ class Project(db.Model):
     groups = db.relationship("Group", backref="project", cascade="all, delete-orphan")
     invites = db.relationship("ProjectInvite", backref="project", cascade="all, delete-orphan")
     tasks = db.relationship("Task", backref="project", cascade="all, delete-orphan")
+    tags = db.relationship("Tag", backref="project", cascade="all, delete-orphan")
 
 
 class ProjectRole(db.Model):

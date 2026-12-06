@@ -48,6 +48,7 @@ function toUiTask(task, groupsById) {
     assignees: (task.assignees || []).map((item) => getInitials(item.username)),
     assigneeIds: (task.assignees || []).map((item) => item.user_id),
     assigneeNames: (task.assignees || []).map((item) => item.username),
+    tags: task.tags || [],
     groupId: task.group_id,
     group: group?.name || NO_GROUP,
     permissions: task.my_permissions || [],
@@ -73,6 +74,7 @@ export default function App() {
   const [rawTasks, setRawTasks] = useState([]);
   const [loadingProject, setLoadingProject] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+  const [projectTags, setProjectTags] = useState([]);
   // The backend has no fields for these, so they stay in this browser only.
   const [groupColors, setGroupColors] = useState(() => readLocal('crewsy_group_colors', {}));
   const [projectNotes, setProjectNotes] = useState(() => readLocal('crewsy_project_descriptions', {}));
@@ -140,9 +142,11 @@ export default function App() {
       projectsApi.roles(activeId),
       groupsApi.list(activeId),
       tasksApi.listAll(activeId),
-    ]).then(([info, roleList, groupList, taskList]) => {
+      projectsApi.tags(activeId),
+    ]).then(([info, roleList, groupList, taskList, tagList]) => {
       if (activeIdRef.current !== activeId) return;
       setProjectInfo(info); setRoles(roleList); setRawGroups(groupList); setRawTasks(taskList);
+      setProjectTags(tagList.map((tag) => tag.name));
     }).catch(report).finally(() => {
       if (activeIdRef.current === activeId) setLoadingProject(false);
     });
@@ -186,6 +190,8 @@ export default function App() {
   const groupsById = useMemo(() => Object.fromEntries(rawGroups.map((group) => [group.id, group])), [rawGroups]);
   const projectGroups = useMemo(() => rawGroups.map((group) => ({ ...group, color: groupColors[group.id] })), [rawGroups, groupColors]);
   const projectTasks = useMemo(() => rawTasks.map((task) => toUiTask(task, groupsById)), [rawTasks, groupsById]);
+  // Tags for hints in the task form: the project's tags (most used first) + any new ones from the board.
+  const tagSuggestions = useMemo(() => [...new Set([...projectTags, ...projectTasks.flatMap((task) => task.tags)])], [projectTags, projectTasks]);
   const projectMembers = useMemo(() => (projectInfo?.members || []).map((member) => ({
     id: member.user_id,
     name: member.username,
@@ -203,7 +209,7 @@ export default function App() {
     if (page === 'board') return null;            // the board filters itself
     const query = search.trim().toLowerCase();
     if (!query) return [];
-    return projectTasks.filter((task) => `${task.title} ${task.description}`.toLowerCase().includes(query));
+    return projectTasks.filter((task) => `${task.title} ${task.description} ${task.tags.map((tag) => `#${tag}`).join(' ')}`.toLowerCase().includes(query));
   }, [page, search, projectTasks]);
 
   if (!authenticated) {
@@ -238,6 +244,7 @@ export default function App() {
       due_at: toDueAt(data.due),
       group_id: groupIdByName(data.group),
       assignee_ids: data.assigneeIds || [],
+      tags: data.tags || [],
     });
     setRawTasks((items) => [created, ...items]);
     // A new task always starts in "todo" on the server.
@@ -257,6 +264,8 @@ export default function App() {
     if (data.priority !== ui.priority) patch.priority = data.priority;
     if (data.status !== ui.status) patch.status = data.status;
     if (data.due !== ui.due) patch.due_at = toDueAt(data.due);
+    const sameTags = (a, b) => [...a].sort().join(',') === [...b].sort().join(',');
+    if (data.tags && !sameTags(data.tags, ui.tags)) patch.tags = data.tags;
     const groupId = groupIdByName(data.group);
     if (groupId !== (current.group_id || null)) patch.group_id = groupId;
     if (Object.keys(patch).length) replaceTask(await tasksApi.update(id, patch));
@@ -408,7 +417,7 @@ export default function App() {
       <TaskModal key={taskDialog?.task?.id || taskDialog?.mode || 'closed'} open={Boolean(taskDialog)}
         initialTask={taskDialog?.task} initialMode={taskDialog?.mode || 'create'} initialStatus={taskDialog?.status || 'todo'}
         initialGroup={taskDialog?.groupName || activeGroup?.name || ''} lockGroup={Boolean(activeGroup)}
-        groupOptions={groupOptions} members={projectMembers} onClose={() => setTaskDialog(null)} onSave={saveTask} onChangeStatus={moveTask}
+        groupOptions={groupOptions} members={projectMembers} tagSuggestions={tagSuggestions} onClose={() => setTaskDialog(null)} onSave={saveTask} onChangeStatus={moveTask}
         onLoadComments={loadComments} onAddComment={addComment} onDeleteComment={deleteComment} canDeleteComment={canDeleteComment} />
       {manageGroupId && <GroupManageModal key={manageGroupId} groupId={manageGroupId} projectMembers={projectMembers} available={permissionCatalog.group}
         currentUserId={user?.id} inviteLink={inviteLink} onClose={() => setManageGroupId(null)} onChanged={refreshProject} />}

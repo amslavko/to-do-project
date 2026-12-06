@@ -974,3 +974,18 @@ select.detail-status { cursor: pointer; width: auto; height: auto; padding: 3px 
 .modal-head .icon-btn { flex-shrink: 0; }
 .perm-check.disabled { opacity: .45; cursor: not-allowed; }
 .role-select select:disabled { cursor: not-allowed; }
+
+/* Hashtags (step 10) */
+.tag-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; }
+.tag-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 1px 7px; border: 1px solid #1f6feb55; border-radius: 20px; color: var(--blue); background: #1f6feb1a; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.tag-chip.more { color: var(--muted); border-color: var(--border); background: none; }
+.tag-chip button { display: inline-grid; place-items: center; padding: 0; border: 0; color: inherit; background: none; cursor: pointer; }
+.tag-chip.suggestion { cursor: pointer; font-family: inherit; }
+.tag-chip.suggestion:hover { background: #1f6feb33; }
+.form-field { display: grid; gap: 7px; margin-bottom: 15px; font-size: 12px; font-weight: 600; }
+.form-field .tag-chip, .form-field .tag-hints { font-weight: 500; }
+.tag-input-wrap { display: grid; gap: 6px; }
+.tag-input { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 38px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: #0d1117; }
+.tag-input:focus-within { border-color: var(--blue); }
+.tag-input input, .modal .tag-input input { flex: 1; width: auto; min-width: 140px; height: 26px; margin: 0; padding: 2px 0; border: 0; outline: 0; background: none; }
+.tag-hints { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 11px; }

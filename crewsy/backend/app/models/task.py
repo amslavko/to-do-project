@@ -21,6 +21,10 @@ class Task(db.Model):
     creator = db.relationship("User")
     assignees = db.relationship("TaskAssignee", backref="task", cascade="all, delete-orphan")
     comments = db.relationship("Comment", backref="task", cascade="all, delete-orphan")
+    # шаг 10: хештеги и история статусов (данные для рекомендаций)
+    tag_links = db.relationship("TaskTag", backref="task", cascade="all, delete-orphan")
+    status_events = db.relationship("TaskStatusEvent", backref="task", cascade="all, delete-orphan",
+                                    order_by="TaskStatusEvent.created_at")
 
 
 class TaskAssignee(db.Model):
@@ -36,3 +40,19 @@ class TaskAssignee(db.Model):
     __table_args__ = (
         db.UniqueConstraint("task_id", "user_id", name="uq_task_assignee"),
     )
+
+
+class TaskStatusEvent(db.Model):
+    """История статусов задачи (шаг 10): кто и когда перевёл задачу из from_status в to_status.
+    Создание задачи — событие с from_status = NULL. По этим событиям потом считается,
+    сколько времени человек работал над задачей (in_progress -> done) и сколько раз её переоткрывали."""
+    __tablename__ = "task_status_events"
+
+    id = uuid_pk()
+    task_id = db.Column(UUID(as_uuid=True), db.ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    from_status = db.Column(db.String(20), nullable=True)
+    to_status = db.Column(db.String(20), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User")

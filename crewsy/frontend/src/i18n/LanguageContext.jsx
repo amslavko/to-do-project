@@ -58,6 +58,13 @@ const english = {
 };
 
 const extraEnglish = {
+  "Tagi": "Tags",
+  "Wszystkie tagi": "All tags",
+  "Dodaj tag i naciśnij Enter": "Add a tag and press Enter",
+  "Nieprawidłowy tag: do 30 znaków, litery, cyfry i . + # - _": "Invalid tag: up to 30 characters, letters, digits and . + # - _",
+  "Maksymalnie 10 tagów": "At most 10 tags",
+  "Usuń tag": "Remove tag",
+  "Podpowiedzi": "Suggestions",
   "Pole nie może zawierać samych spacji.": "This field can't contain only spaces.",
   "Nie możesz zmienić własnej roli.": "You can't change your own role.",
   "Rola właściciela projektu nie może być zmieniona.": "The project owner's role can't be changed.",
@@ -183,6 +190,13 @@ const roleTranslations = { Creator: 'Twórca', Owner: 'Właściciel', Admin: 'Ad
 
 // Russian: dictionary from the task-board PR (#9), extended with the strings of the newer screens.
 const russian = {
+  "Tagi": "Теги",
+  "Wszystkie tagi": "Все теги",
+  "Dodaj tag i naciśnij Enter": "Введите тег и нажмите Enter",
+  "Nieprawidłowy tag: do 30 znaków, litery, cyfry i . + # - _": "Неверный тег: до 30 символов, буквы, цифры и . + # - _",
+  "Maksymalnie 10 tagów": "Не больше 10 тегов",
+  "Usuń tag": "Удалить тег",
+  "Podpowiedzi": "Подсказки",
   "Pole nie może zawierać samych spacji.": "Поле не может состоять только из пробелов.",
   "Nie możesz zmienić własnej roli.": "Нельзя менять свою собственную роль.",
   "Rola właściciela projektu nie może być zmieniona.": "Роль владельца проекта менять нельзя.",
