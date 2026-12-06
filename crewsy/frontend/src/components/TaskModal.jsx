@@ -72,6 +72,7 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
   const [due, setDue] = useState('');
   const [group, setGroup] = useState(initialGroup || NO_GROUP);
   const [assignees, setAssignees] = useState([]);
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -142,7 +143,7 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
 
   function submit(event) {
     event.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim()) { setFormError(t('Pole nie może zawierać samych spacji.')); return; }
     onSave({ title: title.trim(), description: description.trim(), priority, status, due,
       group: lockGroup && initialGroup ? initialGroup : group,
       assigneeIds: assignees,
@@ -155,8 +156,10 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
       <form className="modal task-modal" onSubmit={submit} onMouseDown={(event) => event.stopPropagation()}>
         <div className="modal-head"><div><span className="eyebrow">{t(initialTask ? 'Edytuj zadanie' : 'Nowe zadanie')}</span><h2>{t(initialTask ? 'Edytuj zadanie' : 'Utwórz zadanie')}</h2></div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('Zamknij')}><X /></button></div>
-        <label>{t('Tytuł')}<input autoFocus required maxLength={255} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t('Co trzeba zrobić?')} /></label>
-        <label>{t('Opis')}<textarea rows="5" value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t('Dodaj szczegóły, wymagania i kryteria akceptacji')} /></label>
+        <label>{t('Tytuł')}<input autoFocus required maxLength={255} value={title} onChange={(event) => { setTitle(event.target.value); setFormError(''); }} placeholder={t('Co trzeba zrobić?')} /></label>
+        {formError && <div className="auth-error" role="alert">{formError}</div>}
+        <label>{t('Opis')}<textarea rows="5" maxLength={2000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t('Dodaj szczegóły, wymagania i kryteria akceptacji')} />
+          <span className="field-hint">{description.length} / 2000</span></label>
         <div className="form-grid">
           <label>{t('Priorytet')}<select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">{t('Niski')}</option><option value="medium">{t('Średni')}</option><option value="high">{t('Wysoki')}</option><option value="critical">{t('Krytyczny')}</option></select></label>
           <label>{t('Status')}<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="todo">{t('Do zrobienia')}</option><option value="in_progress">{t('W trakcie')}</option><option value="done">{t('Gotowe')}</option></select></label>

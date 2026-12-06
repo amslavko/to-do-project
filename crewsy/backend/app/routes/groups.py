@@ -95,6 +95,8 @@ def _member_dict(member):
         "username": member.user.username,
         "role_id": str(member.role_id),
         "role_name": member.role.name,
+        "role_permissions": list(member.role.permissions or []),
+        "is_project_owner": member.user_id == member.group.project.owner_id,
         "joined_at": _iso(member.joined_at),
     }
 
@@ -353,10 +355,14 @@ def add_member(group_id):
 @jwt_required()
 def change_member_role(group_id, user_id):
     """Сменить роль участника группы."""
-    _, group, perms = require_group_permission(group_id, "member.manage")
+    user, group, perms = require_group_permission(group_id, "member.manage")
     data = load_json(MemberRoleSchema())
     target = _get_member_or_404(group, user_id)
 
+    if target.user_id == group.project.owner_id:
+        raise ApiError("The project creator's role can't be changed", 403)
+    if target.user_id == user.id:
+        raise ApiError("You can't change your own role", 403)
     ensure_can_grant(perms, role_permissions(target.role),
                      "You can't modify a member with higher permissions")
 
@@ -377,6 +383,8 @@ def remove_member(group_id, user_id):
     target = _get_member_or_404(group, user_id)
 
     if target.user_id != user.id:                       # исключаем другого человека
+        if target.user_id == group.project.owner_id:
+            raise ApiError("The project creator can't be removed", 403)
         perms = effective_group_permissions(group, user, project_member)
         if "member.manage" not in perms:
             raise ApiError("Forbidden: 'member.manage' permission required", 403)

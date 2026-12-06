@@ -168,17 +168,31 @@ check("удалить роль повторно -> 404", status == 404)
 status, other_roles = call("GET", f"/api/groups/{gid2}/roles", token=owner)
 foreign_role = other_roles[0] if status == 200 else {"id": str(uuid.uuid4())}
 
-status, changed = call("PATCH", f"/api/groups/{gid}/members/{owner_id}", {"role_id": member_role["id"]}, owner)
-check("сменить свою роль на Member",
-      status == 200 and changed["role_name"] == "Member", changed)
-status, changed = call("PATCH", f"/api/groups/{gid}/members/{owner_id}", {"role_id": admin_role["id"]}, owner)
-check("вернуть себе роль Admin",
+# второй участник: вступает в проект по ссылке, владелец добавляет его в группу
+mate = register("mate")
+status, invite = call("POST", f"/api/projects/{pid}/invites", {}, owner)
+call("POST", f"/api/projects/invites/{invite['token']}/accept", token=mate)
+_, mate_me = call("GET", "/api/auth/me", token=mate)
+mate_id = mate_me["id"]
+status, _ = call("POST", f"/api/groups/{gid}/members", {"user_id": mate_id}, owner)
+check("добавить участника проекта в группу -> 201", status == 201)
+
+status, _ = call("PATCH", f"/api/groups/{gid}/members/{owner_id}", {"role_id": member_role["id"]}, owner)
+check("сменить СВОЮ роль нельзя -> 403", status == 403)
+status, changed = call("PATCH", f"/api/groups/{gid}/members/{mate_id}", {"role_id": admin_role["id"]}, owner)
+check("сменить роль другому участнику -> Admin",
       status == 200 and changed["role_name"] == "Admin", changed)
-status, _ = call("PATCH", f"/api/groups/{gid}/members/{owner_id}", {"role_id": foreign_role["id"]}, owner)
+status, _ = call("PATCH", f"/api/groups/{gid}/members/{owner_id}", {"role_id": member_role["id"]}, mate)
+check("админ группы не может менять роль владельцу проекта -> 403", status == 403)
+status, _ = call("DELETE", f"/api/groups/{gid}/members/{owner_id}", token=mate)
+check("админ группы не может исключить владельца проекта -> 403", status == 403)
+status, changed = call("PATCH", f"/api/groups/{gid}/members/{mate_id}", {"role_id": member_role["id"]}, owner)
+check("вернуть участнику роль Member", status == 200 and changed["role_name"] == "Member", changed)
+status, _ = call("PATCH", f"/api/groups/{gid}/members/{mate_id}", {"role_id": foreign_role["id"]}, owner)
 check("роль из другой группы -> 404", status == 404)
-status, _ = call("PATCH", f"/api/groups/{gid}/members/{owner_id}", {"role_id": str(uuid.uuid4())}, owner)
+status, _ = call("PATCH", f"/api/groups/{gid}/members/{mate_id}", {"role_id": str(uuid.uuid4())}, owner)
 check("несуществующая роль -> 404", status == 404)
-status, _ = call("PATCH", f"/api/groups/{gid}/members/{owner_id}", {}, owner)
+status, _ = call("PATCH", f"/api/groups/{gid}/members/{mate_id}", {}, owner)
 check("нет role_id -> 400", status == 400)
 status, _ = call("PATCH", f"/api/groups/{gid}/members/{uuid.uuid4()}", {"role_id": member_role["id"]}, owner)
 check("сменить роль несуществующему участнику -> 404", status == 404)
@@ -188,8 +202,8 @@ check("исключить несуществующего участника -> 4
 status, _ = call("DELETE", f"/api/groups/{gid}/members/{owner_id}", token=owner)
 check("выйти из группы самому -> 200", status == 200)
 status, detail = call("GET", f"/api/groups/{gid}", token=owner)
-check("в группе не осталось участников (а я всё ещё вижу группу как участник проекта)",
-      status == 200 and detail["members"] == [], detail)
+check("в группе остался только второй участник (а я всё ещё вижу группу как участник проекта)",
+      status == 200 and [m["user_id"] for m in detail["members"]] == [mate_id], detail)
 
 # --- удаление
 status, _ = call("DELETE", f"/api/groups/{gid}", token=owner)

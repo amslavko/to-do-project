@@ -386,7 +386,7 @@ export default function App() {
     content = <div className="empty-state"><FolderKanban size={24} /><strong>{t('Nie masz jeszcze projektów')}</strong>
       <span>{t('Utwórz projekt w menu po lewej stronie lub otwórz link z zaproszeniem.')}</span></div>;
   } else if (page === 'overview') content = <Dashboard tasks={projectTasks} groups={projectGroups} members={projectMembers} onOpenTask={(task) => openTask(task, 'view')} />;
-  else if (page === 'members') content = <MembersPage members={projectMembers} roles={roles} currentUserId={user?.id} onInvite={createInvite} onRoleChange={updateRole} onRemove={removeMember}
+  else if (page === 'members') content = <MembersPage members={projectMembers} roles={roles} currentUserId={user?.id} myPermissions={projectPerms} onInvite={createInvite} onRoleChange={updateRole} onRemove={removeMember}
     canInvite={has(projectPerms, 'invite.create')} canManageMembers={has(projectPerms, 'member.manage')} canManageRoles={has(projectPerms, 'role.manage')}
     availablePermissions={permissionCatalog.project} onCreateRole={createProjectRole} onUpdateRole={updateProjectRole} onDeleteRole={deleteProjectRole} />;
   else if (page === 'groups') content = <GroupsPage groups={projectGroups} tasks={projectTasks} canCreate={has(projectPerms, 'group.create')}

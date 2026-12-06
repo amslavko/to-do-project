@@ -959,3 +959,18 @@ select.detail-status { cursor: pointer; width: auto; height: auto; padding: 3px 
 @media (max-width: 720px) {
   .task-detail-meta { grid-template-columns: 1fr; }
 }
+
+/* Long names and descriptions wrap instead of pushing buttons out of the card */
+.column-list, .task-card, .group-card, .group-title, .modal-head > div { min-width: 0; }
+.task-card h3, .task-card p, .task-title-button, .group-title h2, .modal h2,
+.workspace-caption, .detail-description { overflow-wrap: anywhere; word-break: break-word; }
+.task-top { gap: 8px; }
+.task-actions { flex-shrink: 0; }
+.group-title { padding-right: 30px; }
+.group-title h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.workspace-caption { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.task-card h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.modal-head { gap: 12px; }
+.modal-head .icon-btn { flex-shrink: 0; }
+.perm-check.disabled { opacity: .45; cursor: not-allowed; }
+.role-select select:disabled { cursor: not-allowed; }

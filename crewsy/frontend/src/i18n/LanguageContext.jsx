@@ -58,6 +58,11 @@ const english = {
 };
 
 const extraEnglish = {
+  "Pole nie może zawierać samych spacji.": "This field can't contain only spaces.",
+  "Nie możesz zmienić własnej roli.": "You can't change your own role.",
+  "Rola właściciela projektu nie może być zmieniona.": "The project owner's role can't be changed.",
+  "Ta osoba ma uprawnienia, których nie masz.": "This person has permissions you don't have.",
+  "Możesz nadać tylko uprawnienia, które masz sam.": "You can only grant permissions you have yourself.",
   "Wykonawcy": "Assignees",
   "Bez grupy": "No group",
   "Wykonawca": "Assignee",
@@ -178,6 +183,11 @@ const roleTranslations = { Creator: 'Twórca', Owner: 'Właściciel', Admin: 'Ad
 
 // Russian: dictionary from the task-board PR (#9), extended with the strings of the newer screens.
 const russian = {
+  "Pole nie może zawierać samych spacji.": "Поле не может состоять только из пробелов.",
+  "Nie możesz zmienić własnej roli.": "Нельзя менять свою собственную роль.",
+  "Rola właściciela projektu nie może być zmieniona.": "Роль владельца проекта менять нельзя.",
+  "Ta osoba ma uprawnienia, których nie masz.": "У этого человека есть права, которых нет у вас.",
+  "Możesz nadać tylko uprawnienia, które masz sam.": "Можно выдавать только те права, которые есть у вас.",
   "Obszar roboczy": "Рабочее пространство",
   "Projekty": "Проекты",
   "Szukaj zadań...": "Поиск задач...",

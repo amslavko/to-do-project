@@ -281,12 +281,14 @@ def delete_role(project_id, role_id):
 @jwt_required()
 def change_member_role(project_id, user_id):
     """Сменить роль участника."""
-    _, project, me = require_project_permission(project_id, "member.manage")
+    user, project, me = require_project_permission(project_id, "member.manage")
     data = load_json(MemberRoleSchema())
     target = _get_member_or_404(project, user_id)
 
     if target.user_id == project.owner_id:
         raise ApiError("The project creator's role can't be changed", 403)
+    if target.user_id == user.id:
+        raise ApiError("You can't change your own role", 403)
 
     actor_perms = role_permissions(me.role)
     ensure_can_grant(actor_perms, role_permissions(target.role),

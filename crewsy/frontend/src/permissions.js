@@ -18,3 +18,6 @@ export const PERMISSION_LABELS = {
 };
 
 export const has = (permissions, permission) => Boolean(permissions?.includes(permission));
+
+// Can I hand out this set of permissions? Only the ones I have myself (the server checks the same).
+export const canGrant = (myPermissions, permissions) => (permissions || []).every((permission) => has(myPermissions, permission));

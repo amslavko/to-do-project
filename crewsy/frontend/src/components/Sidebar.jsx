@@ -15,12 +15,13 @@ export default function Sidebar({ page, setPage, open, close, project, projects 
   const [projectFormOpen, setProjectFormOpen] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [error, setError] = useState('');
 
   function submitProject(event) {
     event.preventDefault();
-    if (!name.trim()) return;
-    onCreateProject(name, description);
-    setName(''); setDescription(''); setProjectFormOpen(false); close();
+    if (!name.trim()) { setError(t('Pole nie może zawierać samych spacji.')); return; }
+    onCreateProject(name.trim(), description);
+    setName(''); setDescription(''); setError(''); setProjectFormOpen(false); close();
   }
 
   return (
@@ -37,9 +38,10 @@ export default function Sidebar({ page, setPage, open, close, project, projects 
         </button>)}
         <button className="project-add" onClick={() => setProjectFormOpen((value) => !value)}><Plus size={15} /> {t('Utwórz projekt')}</button>
         {projectFormOpen && <form className="project-create-form" onSubmit={submitProject}>
-          <input autoFocus required value={name} onChange={(event) => setName(event.target.value)} placeholder={t('Nazwa projektu')} />
-          <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t('Krótki opis')} />
-          <div className="inline-actions"><button type="button" className="btn secondary" onClick={() => setProjectFormOpen(false)}>{t('Anuluj')}</button><button className="btn primary" type="submit">{t('Utwórz')}</button></div>
+          <input autoFocus required maxLength={60} value={name} onChange={(event) => { setName(event.target.value); setError(''); }} placeholder={t('Nazwa projektu')} />
+          <input maxLength={150} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t('Krótki opis')} />
+          {error && <div className="auth-error" role="alert">{error}</div>}
+          <div className="inline-actions"><button type="button" className="btn secondary" onClick={() => { setProjectFormOpen(false); setError(''); }}>{t('Anuluj')}</button><button className="btn primary" type="submit">{t('Utwórz')}</button></div>
         </form>}
       </div>
       <nav>{items.map(([id, label, Icon]) => <button key={id} className={page === id ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(id); close(); }}>
