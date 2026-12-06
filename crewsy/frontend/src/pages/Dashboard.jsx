@@ -1,8 +1,9 @@
 import { Activity, Users, CircleCheck, Clock3 } from 'lucide-react';
 import Stat from '../components/Stat';
 import { useLanguage } from '../i18n/LanguageContext';
+import { RecommendationsPanel, MySkillsPanel } from '../components/Recommendations';
 
-export default function Dashboard({ tasks, groups, members, onOpenTask }) {
+export default function Dashboard({ tasks, groups, members, onOpenTask, recommendations, mySkills, onTakeTask }) {
   const { t, content, locale } = useLanguage();
   const done = tasks.filter((task) => task.status === 'done').length;
   const active = tasks.filter((task) => task.status !== 'done').length;
@@ -19,6 +20,10 @@ export default function Dashboard({ tasks, groups, members, onOpenTask }) {
         <Stat label={t('Ukończono')} value={done} detail={`${t('Postęp projektu')}: ${progress}%`} />
         <Stat label={t('Uczestnicy')} value={members.length} detail={t('Aktywni członkowie zespołu')} />
         <Stat label={t('Grupy')} value={groups.length} detail={t('Obszary pracy')} />
+      </div>
+      <div className="overview-grid recs-grid">
+        <RecommendationsPanel data={recommendations} onOpenTask={onOpenTask} onTakeTask={onTakeTask} />
+        <MySkillsPanel data={mySkills} />
       </div>
       <div className="panel progress-panel">
         <div className="progress-title"><div><strong>{t('Postęp projektu')}</strong><span>{t('Ukończono')} {done} {t('z')} {tasks.length} {t('zadań')}</span></div><strong>{progress}%</strong></div>

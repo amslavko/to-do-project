@@ -5,7 +5,8 @@
 
 Главное: у каждого человека есть СКРЫТЫЙ навык по каждому тегу — множитель времени
 (0.5 = делает вдвое быстрее команды, 2 = вдвое медленнее). Люди чаще берут задачи, в которых
-сильны, время задачи = базовое время тегов × навык × шум. Настоящие навыки сохраняются в
+сильны, время задачи = базовое время тегов × навык × обучение × шум (новичок в теге медленнее,
+с опытом время приближается к навыку). Настоящие навыки сохраняются в
 ml_data/demo_truth.json — по ним потом проверяем, умеет ли система их «найти» (см. раздел 5 плана).
 
 Запуск (из папки crewsy):
@@ -54,6 +55,7 @@ PEOPLE = {
     "Backend": ["anna", "bartek", "celina", "dawid", "ewa", "filip", "gosia"],
     "Frontend": ["hubert", "iga", "jan", "kasia", "leon"],
 }
+LEARNING, LEARNING_TASKS = 0.5, 6      # первая задача с тегом на 50% дольше, после ~6 задач почти навык
 PRIORITIES = [("low", 0.2, 1.15), ("medium", 0.45, 1.0), ("high", 0.25, 0.9), ("critical", 0.1, 0.8)]
 
 # фразы для названий/описаний: текст связан с тегами (пригодится для автотегов в шаге 15)
@@ -210,6 +212,9 @@ def generate(args):
 
     stats = defaultdict(int)
     total = args.tasks + args.open
+    # задачи идут по времени, чтобы люди «учились»: опыт копится от старых задач к новым
+    closed_times = sorted(now - timedelta(hours=rng.uniform(0, args.days * 24)) for _ in range(args.tasks))
+    experience = defaultdict(int)                      # (человек, тег) -> сколько таких задач уже сделал
     for index in range(total):
         group_name = rng.choice(["Backend"] * 3 + ["Frontend"] * 2)
         tag_hours = TAG_HOURS[group_name]
@@ -219,14 +224,15 @@ def generate(args):
         if is_open:
             created = now - timedelta(hours=rng.uniform(2, 14 * 24))
         else:
-            created = now - timedelta(hours=rng.uniform(0, args.days * 24))
+            created = closed_times[index]
         base = sum(tag_hours[t] for t in tags) / len(tags) * (1 + 0.25 * (len(tags) - 1))
         title, description = make_text(rng, tags)
         task = Task(project=project, group_id=groups[group_name].id, created_by=owner.id,
                     title=title, description=description, priority=priority, status="todo",
                     created_at=created)
         if rng.random() < 0.6:
-            task.due_at = created + timedelta(hours=base * rng.uniform(1.0, 2.5))
+            task.due_at = (now + timedelta(days=rng.uniform(1, 14)) if is_open      # у свободных срок впереди
+                           else created + timedelta(hours=base * rng.uniform(1.0, 2.5)))
         db.session.add(task)
         for name in tags:
             task.tag_links.append(TaskTag(tag=tag(name)))
@@ -256,7 +262,9 @@ def generate(args):
         for _, user in chosen:
             db.session.add(TaskAssignee(task=task, user_id=user.id, assigned_at=assigned))
         started = assigned + timedelta(hours=rng.uniform(0, 12))
-        duration = base * skill * priority_factor * math.exp(rng.gauss(0, 0.35))
+        # обучение: новичок в теге медленнее (×1.5), с опытом время приближается к его навыку
+        learning = geomean([1 + LEARNING * math.exp(-experience[(worker.username, t)] / LEARNING_TASKS) for t in tags])
+        duration = base * skill * learning * priority_factor * math.exp(rng.gauss(0, 0.35))
         done = started + timedelta(hours=duration)
 
         moved_to_progress = rng.random() < 0.85             # 15% забывают нажать «В работу»
@@ -283,6 +291,9 @@ def generate(args):
                 task.completed_at = fixed
                 stats["reopened"] += 1
         stats["done"] += 1
+        for _, user in chosen:
+            for t in tags:
+                experience[(user.username, t)] += 1
 
     db.session.commit()
     return project, owner, skills, stats

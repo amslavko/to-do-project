@@ -62,12 +62,14 @@ def create_app():
     from app.routes.groups import groups_bp
     from app.routes.invites import invites_bp
     from app.routes.tasks import tasks_bp
+    from app.routes.recommendations import recommendations_bp  # шаг 12: рекомендации
     from app.routes.comments import comments_bp     # <- Тип 2: убрать "# " (шаг 8, см. docs/step8-comments-instruction.md)
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(projects_bp, url_prefix='/api/projects')
     app.register_blueprint(groups_bp, url_prefix='/api/groups')
     app.register_blueprint(invites_bp, url_prefix='/api')   # /api/projects/.../invites и /api/groups/.../invites
     app.register_blueprint(tasks_bp, url_prefix='/api')      # /api/projects/.../tasks, /api/tasks/..., /api/tasks/.../assignees
+    app.register_blueprint(recommendations_bp, url_prefix='/api')  # /api/projects/.../recommendations, .../me/skills
     app.register_blueprint(comments_bp, url_prefix='/api') # <- Тип 2: убрать "# " (/api/tasks/.../comments, /api/comments/...)
 
     @app.route('/api/openapi.yaml')

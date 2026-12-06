@@ -14,7 +14,7 @@ import AccountModal from './components/AccountModal';
 import { has } from './permissions';
 import {
   auth, projects as projectsApi, groups as groupsApi, tasks as tasksApi,
-  invites as invitesApi, comments as commentsApi, UNAUTHORIZED_EVENT,
+  invites as invitesApi, comments as commentsApi, recommendations as recommendationsApi, UNAUTHORIZED_EVENT,
 } from './api/client';
 import { getInitials, readLocal, writeLocal } from './api/localStore';
 import { useLanguage } from './i18n/LanguageContext';
@@ -75,6 +75,8 @@ export default function App() {
   const [loadingProject, setLoadingProject] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [projectTags, setProjectTags] = useState([]);
+  const [recs, setRecs] = useState(null);          // step 12: {items, has_profile}
+  const [mySkills, setMySkills] = useState(null);  // step 12: my own skill profile
   // The backend has no fields for these, so they stay in this browser only.
   const [groupColors, setGroupColors] = useState(() => readLocal('crewsy_group_colors', {}));
   const [projectNotes, setProjectNotes] = useState(() => readLocal('crewsy_project_descriptions', {}));
@@ -190,6 +192,9 @@ export default function App() {
   const groupsById = useMemo(() => Object.fromEntries(rawGroups.map((group) => [group.id, group])), [rawGroups]);
   const projectGroups = useMemo(() => rawGroups.map((group) => ({ ...group, color: groupColors[group.id] })), [rawGroups, groupColors]);
   const projectTasks = useMemo(() => rawTasks.map((task) => toUiTask(task, groupsById)), [rawTasks, groupsById]);
+  const recsUi = useMemo(() => recs && {
+    ...recs, items: recs.items.map((item) => ({ ...item, task: toUiTask(item.task, groupsById) })),
+  }, [recs, groupsById]);
   // Tags for hints in the task form: the project's tags (most used first) + any new ones from the board.
   const tagSuggestions = useMemo(() => [...new Set([...projectTags, ...projectTasks.flatMap((task) => task.tags)])], [projectTags, projectTasks]);
   const projectMembers = useMemo(() => (projectInfo?.members || []).map((member) => ({
@@ -211,6 +216,19 @@ export default function App() {
     if (!query) return [];
     return projectTasks.filter((task) => `${task.title} ${task.description} ${task.tags.map((tag) => `#${tag}`).join(' ')}`.toLowerCase().includes(query));
   }, [page, search, projectTasks]);
+
+  // Another project -> do not show the previous project's recommendations while loading.
+  useEffect(() => { setRecs(null); setMySkills(null); }, [activeId]);
+
+  // Recommendations live on the overview page; reload them when tasks change.
+  useEffect(() => {
+    if (!authenticated || !activeId || page !== 'overview') return;
+    let cancelled = false;
+    Promise.all([recommendationsApi.list(activeId), recommendationsApi.mySkills(activeId)])
+      .then(([list, skills]) => { if (!cancelled) { setRecs(list); setMySkills(skills); } })
+      .catch((error) => { if (!cancelled) { setRecs({ items: [], has_profile: false, error: error.message }); } });
+    return () => { cancelled = true; };
+  }, [authenticated, activeId, page, rawTasks]);
 
   if (!authenticated) {
     return <AuthPage onAuthenticated={(nextUser) => { setUser(nextUser); setAuthenticated(true); }} />;
@@ -293,6 +311,12 @@ export default function App() {
       replaceTask({ id, status: current.status, completed_at: current.completed_at });
       report(error);
     }
+  };
+
+  const takeTask = async (id) => {
+    try {
+      replaceTask(await tasksApi.take(id));
+    } catch (error) { report(error); }
   };
 
   const deleteTask = async (id) => {
@@ -394,7 +418,8 @@ export default function App() {
   } else if (!project) {
     content = <div className="empty-state"><FolderKanban size={24} /><strong>{t('Nie masz jeszcze projektów')}</strong>
       <span>{t('Utwórz projekt w menu po lewej stronie lub otwórz link z zaproszeniem.')}</span></div>;
-  } else if (page === 'overview') content = <Dashboard tasks={projectTasks} groups={projectGroups} members={projectMembers} onOpenTask={(task) => openTask(task, 'view')} />;
+  } else if (page === 'overview') content = <Dashboard tasks={projectTasks} groups={projectGroups} members={projectMembers} onOpenTask={(task) => openTask(task, 'view')}
+    recommendations={recsUi} mySkills={mySkills} onTakeTask={takeTask} />;
   else if (page === 'members') content = <MembersPage members={projectMembers} roles={roles} currentUserId={user?.id} myPermissions={projectPerms} onInvite={createInvite} onRoleChange={updateRole} onRemove={removeMember}
     canInvite={has(projectPerms, 'invite.create')} canManageMembers={has(projectPerms, 'member.manage')} canManageRoles={has(projectPerms, 'role.manage')}
     availablePermissions={permissionCatalog.project} onCreateRole={createProjectRole} onUpdateRole={updateProjectRole} onDeleteRole={deleteProjectRole} />;

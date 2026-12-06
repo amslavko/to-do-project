@@ -174,6 +174,24 @@ def _my_group_permissions(project, user, project_perms):
     return {gm.group_id: project_perms | role_permissions(gm.role) for gm in rows}
 
 
+def visible_tasks_query(project, user, me):
+    """Задачи проекта, которые человек видит (правило шага 9).
+    Возвращает (query, права в проекте, {group_id: права в группе})."""
+    project_perms = role_permissions(me.role)
+    group_perms = _my_group_permissions(project, user, project_perms)
+    query = Task.query.filter(Task.project_id == project.id)
+    # без task.view_all в проекте — только задачи групп, где у меня есть task.view_all,
+    # плюс те, где я исполнитель или автор
+    if "task.view_all" not in project_perms:
+        visible = [Task.created_by == user.id,
+                   Task.assignees.any(TaskAssignee.user_id == user.id)]
+        view_groups = [gid for gid, perms in group_perms.items() if "task.view_all" in perms]
+        if view_groups:
+            visible.append(Task.group_id.in_(view_groups))
+        query = query.filter(or_(*visible))
+    return query, project_perms, group_perms
+
+
 def _as_utc(dt):
     """Время без часового пояса считаем UTC (чтобы не было сравнения naive и aware)."""
     if dt is not None and dt.tzinfo is None:
@@ -335,20 +353,7 @@ def list_tasks(project_id):
     """Список задач проекта с фильтрами, поиском, сортировкой и пагинацией.
     Смотреть может любой участник проекта. Ответ: {items, page, limit, total}."""
     user, project, me = require_project_member(project_id)
-    project_perms = role_permissions(me.role)
-    group_perms = _my_group_permissions(project, user, project_perms)
-
-    query = Task.query.filter(Task.project_id == project.id)
-
-    # Видимость: без task.view_all в проекте — только задачи групп, где у меня есть
-    # task.view_all, плюс те, где я исполнитель или автор.
-    if "task.view_all" not in project_perms:
-        visible = [Task.created_by == user.id,
-                   Task.assignees.any(TaskAssignee.user_id == user.id)]
-        view_groups = [gid for gid, perms in group_perms.items() if "task.view_all" in perms]
-        if view_groups:
-            visible.append(Task.group_id.in_(view_groups))
-        query = query.filter(or_(*visible))
+    query, project_perms, group_perms = visible_tasks_query(project, user, me)
 
     statuses = _arg_list("status", STATUSES)
     if statuses:
@@ -531,6 +536,29 @@ def delete_task(task_id):
     db.session.delete(task)
     db.session.commit()
     return jsonify({"deleted": True})
+
+
+@tasks_bp.route('/tasks/<uuid:task_id>/take', methods=['POST'])
+@jwt_required()
+def take_task(task_id):
+    """«Беру задачу» (шаг 12, кнопка у рекомендаций): назначить себя и перевести в «В работе».
+    Можно, если задачу видишь и можешь над ней работать (task.complete, task.edit или task.assign),
+    задача не сделана и на ней ещё нет других исполнителей."""
+    user, task, member = require_task_access(task_id)
+    perms = effective_task_permissions(task, user, member)
+    if not ({"task.complete", "task.edit", "task.assign"} & perms):
+        raise ApiError("Forbidden: you can't work on this task", 403)
+    if task.status == "done":
+        raise ApiError("Task is already done", 409)
+    mine = any(a.user_id == user.id for a in task.assignees)
+    if task.assignees and not mine:
+        raise ApiError("Task is already taken", 409)
+
+    if not mine:
+        task.assignees.append(TaskAssignee(user_id=user.id))
+    _set_status(task, "in_progress", user)
+    db.session.commit()
+    return jsonify(_task_response(task, effective_task_permissions(task, user, member)))
 
 
 @tasks_bp.route('/tasks/<uuid:task_id>/history', methods=['GET'])

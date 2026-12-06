@@ -124,6 +124,7 @@ export const tasks = {
   },
   get: (id) => api.get(`/tasks/${id}`),
   history: (id) => api.get(`/tasks/${id}/history`),
+  take: (id) => api.post(`/tasks/${id}/take`),
   create: (projectId, body) => api.post(`/projects/${projectId}/tasks`, body),
   update: (id, body) => api.patch(`/tasks/${id}`, body),
   status: (id, status) => api.patch(`/tasks/${id}/status`, { status }),
@@ -136,4 +137,10 @@ export const comments = {
   list: (taskId) => api.get(`/tasks/${taskId}/comments?limit=100`),
   create: (taskId, content) => api.post(`/tasks/${taskId}/comments`, { content }),
   remove: (id) => api.delete(`/comments/${id}`),
+};
+
+// Step 12: recommendations and my own skill profile (only mine — nobody sees other people's stats).
+export const recommendations = {
+  list: (projectId, limit = 5) => api.get(`/projects/${projectId}/recommendations?limit=${limit}`),
+  mySkills: (projectId) => api.get(`/projects/${projectId}/me/skills`),
 };
