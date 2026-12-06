@@ -6,6 +6,7 @@ from app.models.group import Group, GroupRole, GroupMember, GroupInvite
 from app.models.task import Task, TaskAssignee, TaskStatusEvent
 from app.models.tag import Tag, TaskTag
 from app.models.comment import Comment
+from app.models.recommendation import RecommendationImpression
 
 __all__ = [
     "User",
@@ -14,4 +15,5 @@ __all__ = [
     "Task", "TaskAssignee", "TaskStatusEvent",
     "Tag", "TaskTag",
     "Comment",
+    "RecommendationImpression",
 ]

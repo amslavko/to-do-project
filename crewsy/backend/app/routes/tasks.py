@@ -29,6 +29,7 @@ from sqlalchemy.orm import selectinload
 
 from app import db
 from app.api_utils import ApiError, load_json, int_arg
+from app.ml.impressions import mark_taken
 from app.models import (
     Group, GroupMember, ProjectMember, Task, TaskAssignee, Comment, Tag, TaskTag, TaskStatusEvent,
 )
@@ -557,6 +558,7 @@ def take_task(task_id):
     if not mine:
         task.assignees.append(TaskAssignee(user_id=user.id))
     _set_status(task, "in_progress", user)
+    mark_taken(user.id, task.id)          # шаг 14: если задачу рекомендовали — рекомендацию приняли
     db.session.commit()
     return jsonify(_task_response(task, effective_task_permissions(task, user, member)))
 

@@ -136,11 +136,13 @@ def ranking_eval(records, tasks_by_id, seed=7):
             candidates.update(candidates_by_group[group_id])
         profile = profiles.get(user_id, {})
 
-        def by(key):
-            return sorted(candidates, key=lambda tid: (-key(tid), tid))
-
         task = lambda tid: tasks_by_id[tid]  # noqa: E731
-        order = sorted(candidates)
+
+        def by(key):
+            # при равной оценке — более старая задача (как в recommend), чтобы цифры не зависели от случайных id
+            return sorted(candidates, key=lambda tid: (-key(tid), task(tid).created_at))
+
+        order = sorted(candidates, key=lambda tid: task(tid).created_at)
         rows = [(user_id, candidates[tid], task(tid).priority, 0) for tid in order]
         mine = predictor.predict_log(rows)
         typical = predictor.predict_log([(None, tags, priority, 0) for _, tags, priority, _ in rows])
@@ -156,7 +158,7 @@ def ranking_eval(records, tasks_by_id, seed=7):
             "сначала срочные": by(lambda tid: urgency(task(tid), cutoff)),
         }
         # случайный порядок — среднее по 50 перемешиваниям, чтобы цифра не зависела от везения
-        rankings.update({("случайный порядок", i): rng.sample(sorted(candidates), len(candidates)) for i in range(50)})
+        rankings.update({("случайный порядок", i): rng.sample(order, len(order)) for i in range(50)})
         random_metrics = defaultdict(list)
         for name, ranked in rankings.items():
             top = ranked[:K]

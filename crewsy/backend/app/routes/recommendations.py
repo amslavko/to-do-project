@@ -6,6 +6,7 @@
 или рейтинг команды, нет и не будет. Риск опоздать считается по МОЕЙ скорости и только для МОИХ задач.
 """
 import math
+import random
 from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify
@@ -14,6 +15,7 @@ from sqlalchemy.orm import selectinload
 
 from app.api_utils import int_arg
 from app.ml import model as time_model
+from app.ml.impressions import log_shown
 from app.ml.recommend import recommend
 from app.ml.skills import project_profiles, project_signature
 from app.models import Task, TaskAssignee, TaskTag
@@ -131,7 +133,8 @@ def my_risks(project_id):
 @jwt_required()
 def list_recommendations(project_id):
     """Свободные задачи, которые подходят мне больше всего. ?limit=5 (1–20).
-    Ответ: {items: [{task, score, reason}], has_profile}."""
+    Ответ: {items: [{task, score, reason, predicted_hours}], has_profile}.
+    Шаг 14: последнее место может быть «прокачай навык» (reason.kind = explore); показ пишется в журнал."""
     user, project, me = require_project_member(project_id)
     limit = int_arg("limit", 5, 1, 20)
 
@@ -145,7 +148,10 @@ def list_recommendations(project_id):
     profiles, _ = project_profiles(project.id)
     profile = profiles.get(str(user.id), {})
     candidates = [(task, _tag_names(task)) for task in tasks]
-    best = recommend(candidates, profile, datetime.now(timezone.utc), limit)
+    now = datetime.now(timezone.utc)
+    rng = random.Random(f"{user.id}:{project.id}:{now.date()}")     # один и тот же выбор весь день
+    best = recommend(candidates, profile, now, limit, rng=rng)
+    log_shown(project.id, user.id, best, now)
 
     # шаг 13: сколько каждая задача займёт у меня (порядок по-прежнему по профилю — см. step13-api-changes.md)
     workload = len(_my_active_task_ids(project.id, user.id))

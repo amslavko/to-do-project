@@ -1,4 +1,4 @@
-import { Sparkles, Gauge } from 'lucide-react';
+import { Sparkles, Gauge, Sprout } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { has } from '../permissions';
 import { TagList } from './TagInput';
@@ -14,6 +14,11 @@ function ReasonText({ reason }) {
       { n: reason.tasks, tag: `#${reason.tag}`, h: reason.median_hours.toLocaleString(locale), team: reason.team_median_hours.toLocaleString(locale) });
   }
   if (reason.kind === 'experience') return fill(t('Masz już {n} zadań z {tag}'), { n: reason.tasks, tag: `#${reason.tag}` });
+  if (reason.kind === 'explore') {          // step 14: "grow a skill" slot
+    return reason.tasks
+      ? fill(t('Masz dopiero {n} zadań z {tag} — rozwiń tę umiejętność'), { n: reason.tasks, tag: `#${reason.tag}` })
+      : fill(t('Nowy dla Ciebie tag {tag} — dobra okazja, żeby się nauczyć'), { tag: `#${reason.tag}` });
+  }
   if (reason.kind === 'urgent') {
     return reason.due_at
       ? fill(t('Pilne — termin {date}'), { date: new Date(reason.due_at).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) })
@@ -34,6 +39,7 @@ export function RecommendationsPanel({ data, onOpenTask, onTakeTask }) {
         const canTake = ['task.complete', 'task.edit', 'task.assign'].some((permission) => has(task.permissions, permission));
         return <div className={`rec-item rec-${reason.kind}`} key={task.id}>
           <button type="button" className="rec-main" onClick={() => onOpenTask(task)}>
+            {reason.kind === 'explore' && <span className="rec-badge"><Sprout size={11} />{t('Rozwiń umiejętność')}</span>}
             <strong>{content(task.title)}</strong>
             <span className="rec-reason"><ReasonText reason={reason} /></span>
             <EstimateText hours={hours} />

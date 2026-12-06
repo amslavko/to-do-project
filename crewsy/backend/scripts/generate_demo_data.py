@@ -15,6 +15,8 @@ ml_data/demo_truth.json — по ним потом проверяем, умее�
                    без него владельцем станет demo_lead
     --tasks 1000   сколько задач сделать, --open 40 — сколько свободных задач оставить,
     --seed 42      одинаковый seed — одинаковые данные
+Плюс 5 свободных задач с новыми для команды тегами (#graphql, #storybook) — для места
+«прокачай навык» (шаг 14); на историю и все проверки шагов 11–13 они не влияют.
 Повторный запуск удаляет старый демо-проект этого владельца и создаёт заново.
 Демо-аккаунты: <имя>@demo.crewsy.test, пароль demo1234 (только для локальной разработки).
 """
@@ -33,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from werkzeug.security import generate_password_hash  # noqa: E402
 
 from app import create_app, db  # noqa: E402
+from app.ml import model as time_model  # noqa: E402
 from app.ml.features import work_records  # noqa: E402
 from app.models import (  # noqa: E402
     User, Project, ProjectMember, Group, GroupMember, GroupRole,
@@ -56,6 +59,13 @@ PEOPLE = {
     "Frontend": ["hubert", "iga", "jan", "kasia", "leon"],
 }
 LEARNING, LEARNING_TASKS = 0.5, 6      # первая задача с тегом на 50% дольше, после ~6 задач почти навык
+# шаг 14: команда начинает новую технологию — свободные задачи с тегом, которого ещё никто не делал
+# (на них появляется место «прокачай навык» в рекомендациях)
+NEW_TECH = {
+    "Backend": ("graphql", [("GraphQL schema for tasks", ["api"]), ("GraphQL resolver for comments", []),
+                            ("Try GraphQL subscriptions for the board", [])]),
+    "Frontend": ("storybook", [("Storybook stories for task card", ["react"]), ("Set up Storybook", [])]),
+}
 PRIORITIES = [("low", 0.2, 1.15), ("medium", 0.45, 1.0), ("high", 0.25, 0.9), ("critical", 0.1, 0.8)]
 
 # фразы для названий/описаний: текст связан с тегами (пригодится для автотегов в шаге 15)
@@ -169,6 +179,7 @@ def generate(args):
         owner = get_or_create_user("lead")
         db.session.flush()
     for old in Project.query.filter_by(name=PROJECT_NAME, owner_id=owner.id).all():
+        time_model.forget(old.id)                          # модель времени старого проекта (шаг 13)
         db.session.delete(old)
     db.session.flush()
 
@@ -294,6 +305,20 @@ def generate(args):
         for _, user in chosen:
             for t in tags:
                 experience[(user.username, t)] += 1
+
+    # новая технология (шаг 14). Отдельный генератор случайных чисел: история выше от этого не меняется
+    extra = random.Random(args.seed + 14)
+    for group_name, (new_tag, items) in NEW_TECH.items():
+        for title, more_tags in items:
+            created = now - timedelta(hours=extra.uniform(2, 72))
+            task = Task(project=project, group_id=groups[group_name].id, created_by=owner.id, title=title,
+                        description=f"The team starts using {new_tag}: first task, a good one to learn on.",
+                        priority=extra.choice(["low", "medium"]), status="todo", created_at=created)
+            db.session.add(task)
+            for name in [new_tag] + more_tags:
+                task.tag_links.append(TaskTag(tag=tag(name)))
+            event(task, owner, None, "todo", created)
+            stats["open"] += 1
 
     db.session.commit()
     return project, owner, skills, stats
