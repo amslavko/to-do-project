@@ -455,7 +455,7 @@ export default function App() {
         initialTask={taskDialog?.task} initialMode={taskDialog?.mode || 'create'} initialStatus={taskDialog?.status || 'todo'}
         initialGroup={taskDialog?.groupName || activeGroup?.name || ''} lockGroup={Boolean(activeGroup)}
         groupOptions={groupOptions} members={projectMembers} tagSuggestions={tagSuggestions} onClose={() => setTaskDialog(null)} onSave={saveTask} onChangeStatus={moveTask}
-        onLoadComments={loadComments} onLoadEstimate={tasksApi.estimate} onAddComment={addComment} onDeleteComment={deleteComment} canDeleteComment={canDeleteComment} />
+        onLoadComments={loadComments} onLoadEstimate={tasksApi.estimate} onSuggestTags={(body) => projectsApi.suggestTags(activeId, body)} onAddComment={addComment} onDeleteComment={deleteComment} canDeleteComment={canDeleteComment} />
       {manageGroupId && <GroupManageModal key={manageGroupId} groupId={manageGroupId} projectMembers={projectMembers} available={permissionCatalog.group}
         currentUserId={user?.id} inviteLink={inviteLink} onClose={() => setManageGroupId(null)} onChanged={refreshProject} />}
       {accountOpen && <AccountModal account={account} user={user} projectName={project?.name} projectRole={projectInfo?.my_role}

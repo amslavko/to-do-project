@@ -1,5 +1,6 @@
 """Рекомендации задач и мой профиль навыков (шаг 12, ML-3; см. docs/step12-api-changes.md),
-прогноз времени и риск опоздать (шаг 13, ML-4; см. docs/step13-api-changes.md).
+прогноз времени и риск опоздать (шаг 13, ML-4; см. docs/step13-api-changes.md),
+подсказки тегов по тексту задачи (шаг 15, ML-6; см. docs/step15-api-changes.md).
 
 Приватность (решение команды, раздел 6 плана): человек видит ТОЛЬКО свои рекомендации, свою
 статистику и свои прогнозы. Эндпоинтов, которые показывают навыки или прогнозы других людей
@@ -11,16 +12,18 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required
+from marshmallow import Schema, fields, validate
 from sqlalchemy.orm import selectinload
 
-from app.api_utils import int_arg
+from app.api_utils import int_arg, load_json
+from app.ml import tagging
 from app.ml import model as time_model
 from app.ml.impressions import log_shown
 from app.ml.recommend import recommend
 from app.ml.skills import project_profiles, project_signature
-from app.models import Task, TaskAssignee, TaskTag
+from app.models import Tag, Task, TaskAssignee, TaskTag
 from app.permissions import require_project_member, require_task_access
-from app.routes.tasks import _as_utc, _comment_counts, _task_dict, visible_tasks_query
+from app.routes.tasks import _as_utc, _comment_counts, _task_dict, normalize_tag, visible_tasks_query
 
 recommendations_bp = Blueprint('recommendations', __name__)
 
@@ -187,3 +190,30 @@ def my_skills(project_id):
             for tag, cell in profile.items()]
     tags.sort(key=lambda item: (-item["tasks"], item["tag"]))
     return jsonify({"tasks_done": done, "tags": tags})
+
+
+# ============================== подсказки тегов (шаг 15) ==============================
+
+class SuggestTagsSchema(Schema):
+    title = fields.String(load_default="", validate=validate.Length(max=255))
+    description = fields.String(load_default="", allow_none=True, validate=validate.Length(max=2000))
+    tags = fields.List(fields.String(validate=validate.Length(max=60)), load_default=list,
+                       validate=validate.Length(max=20))
+
+
+@recommendations_bp.route('/projects/<uuid:project_id>/tags/suggest', methods=['POST'])
+@jwt_required()
+def suggest_tags(project_id):
+    """Подсказать теги для задачи по её тексту (форма создания/редактирования).
+    Тело: {title, description, tags: [уже выбранные]}. Ответ: {suggestions: [{tag, confidence}], source}.
+    source: model (у проекта есть модель) | keywords (пока задач с тегами мало — словарь)."""
+    _, project, _ = require_project_member(project_id)
+    data = load_json(SuggestTagsSchema())
+    title, description = data["title"].strip(), (data["description"] or "").strip()
+    if not title and not description:
+        return jsonify({"suggestions": [], "source": "keywords"})
+    chosen = {name for name in map(normalize_tag, data["tags"]) if name}
+    project_tags = [name for (name,) in Tag.query.with_entities(Tag.name).filter_by(project_id=project.id)]
+    found, source = tagging.suggest(project.id, title, description, chosen, project_tags)
+    return jsonify({"suggestions": [{"tag": tag, "confidence": round(value, 2)} for tag, value in found],
+                    "source": source})

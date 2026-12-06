@@ -1,4 +1,5 @@
-import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Sparkles, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 
 export const MAX_TAGS = 10;
@@ -69,6 +70,36 @@ export default function TagInput({ tags, onChange, draft, onDraftChange, error, 
       {hints.length > 0 && <div className="tag-hints"><span className="muted">{t('Podpowiedzi')}:</span>
         {hints.map((name) => <button type="button" className="tag-chip suggestion" key={name} onClick={() => commit(name)}>#{name}</button>)}</div>}
       {error && <div className="auth-error" role="alert">{error}</div>}
+    </div>
+  );
+}
+
+// Step 15: tags suggested from the title and description (the server's model, or keywords while the project is small).
+// Asks the server 0.4 s after the user stops typing; a click adds the tag.
+export function AutoTagSuggestions({ title, description, tags, onLoad, onAdd }) {
+  const { t } = useLanguage();
+  const [items, setItems] = useState([]);
+  const chosen = tags.join(',');
+
+  useEffect(() => {
+    if (!onLoad || (title.trim().length < 3 && description.trim().length < 3)) { setItems([]); return undefined; }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      onLoad({ title, description, tags })
+        .then((data) => { if (!cancelled) setItems(data.suggestions || []); })
+        .catch(() => { if (!cancelled) setItems([]); });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(timer); };
+    // onLoad is recreated on every App render; `chosen` stands for the tags array.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title, description, chosen]);
+
+  const shown = items.filter((item) => !tags.includes(item.tag));
+  if (!shown.length || tags.length >= MAX_TAGS) return null;
+  return (
+    <div className="tag-hints auto-tags"><span className="muted"><Sparkles size={11} /> {t('Pasują do treści')}:</span>
+      {shown.map((item) => <button type="button" className="tag-chip suggestion auto" key={item.tag} onClick={() => onAdd(item.tag)}
+        title={`${t('Pewność')}: ${Math.round(item.confidence * 100)}%`}>+ #{item.tag}</button>)}
     </div>
   );
 }

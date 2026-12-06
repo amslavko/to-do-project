@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarDays, Pencil, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { has } from '../permissions';
-import TagInput, { TagList, addTags } from './TagInput';
+import TagInput, { AutoTagSuggestions, TagList, addTags } from './TagInput';
 import { TaskForecast } from './Forecast';
 
 const NO_GROUP = 'General';
@@ -64,7 +64,7 @@ function TaskComments({ taskId, onLoad, onAdd, onDelete, canDelete }) {
 
 export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo', initialTask = null, initialMode = 'create', initialGroup = '', lockGroup = false, members = [],
   groupOptions = { create: { groups: [], noGroup: true }, edit: { groups: [], noGroup: true } }, tagSuggestions = [],
-  onLoadComments, onLoadEstimate, onAddComment, onDeleteComment, canDeleteComment, onChangeStatus }) {
+  onLoadComments, onLoadEstimate, onSuggestTags, onAddComment, onDeleteComment, canDeleteComment, onChangeStatus }) {
   const { t, content, locale } = useLanguage();
   const [mode, setMode] = useState(initialMode);
   const [title, setTitle] = useState('');
@@ -173,7 +173,9 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
           <span className="field-hint">{description.length} / 2000</span></label>
         <div className="form-field">{t('Tagi')}
           <TagInput tags={tags} onChange={setTags} draft={tagDraft} onDraftChange={setTagDraft}
-            error={tagError} onError={setTagError} suggestions={tagSuggestions} /></div>
+            error={tagError} onError={setTagError} suggestions={tagSuggestions} />
+          <AutoTagSuggestions title={title} description={description} tags={tags} onLoad={onSuggestTags}
+            onAdd={(name) => { const result = addTags(tags, name); if (result.error) setTagError(t(result.error)); else setTags(result.tags); }} /></div>
         <div className="form-grid">
           <label>{t('Priorytet')}<select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">{t('Niski')}</option><option value="medium">{t('Średni')}</option><option value="high">{t('Wysoki')}</option><option value="critical">{t('Krytyczny')}</option></select></label>
           <label>{t('Status')}<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="todo">{t('Do zrobienia')}</option><option value="in_progress">{t('W trakcie')}</option><option value="done">{t('Gotowe')}</option></select></label>

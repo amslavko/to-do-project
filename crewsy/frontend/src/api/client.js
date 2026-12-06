@@ -81,6 +81,7 @@ export const projects = {
   permissions: () => api.get('/projects/permissions'),
   roles: (id) => api.get(`/projects/${id}/roles`),
   tags: (id) => api.get(`/projects/${id}/tags`),
+  suggestTags: (id, body) => api.post(`/projects/${id}/tags/suggest`, body),   // step 15: tags from the task text
   createRole: (id, body) => api.post(`/projects/${id}/roles`, body),
   updateRole: (id, roleId, body) => api.patch(`/projects/${id}/roles/${roleId}`, body),
   removeRole: (id, roleId) => api.delete(`/projects/${id}/roles/${roleId}`),

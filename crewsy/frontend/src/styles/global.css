@@ -1027,3 +1027,9 @@ select.detail-status { cursor: pointer; width: auto; height: auto; padding: 3px 
 .rec-explore .rec-reason { color: var(--purple); }
 .rec-badge { display: inline-flex; align-items: center; gap: 4px; justify-self: start; font-size: 10px; font-weight: 600; padding: 1px 7px;
   border-radius: 20px; color: var(--purple); background: #bc8cff18; border: 1px solid #bc8cff55; }
+
+/* Tags suggested from the task text (step 15) */
+.auto-tags { margin-top: 6px; }
+.auto-tags .muted { display: inline-flex; align-items: center; gap: 4px; }
+.tag-chip.suggestion.auto { color: var(--purple); border-color: #bc8cff55; background: #bc8cff14; }
+.tag-chip.suggestion.auto:hover { background: #bc8cff2e; }
