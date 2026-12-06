@@ -8,3 +8,6 @@ dist/
 body.json
 .vscode/
 .idea/
+
+# generated ML data (scripts/generate_demo_data.py, scripts/export_dataset.py)
+backend/ml_data/
