@@ -35,7 +35,7 @@ function inviteLink(type, token) {
 const toDueAt = (due) => (due ? `${due}T00:00:00+00:00` : null);
 
 // API task -> the shape the UI components already use.
-function toUiTask(task, groupsById) {
+function toUiTask(task, groupsById, risk = null) {
   const group = task.group_id ? groupsById[task.group_id] : null;
   return {
     id: task.id,
@@ -52,6 +52,7 @@ function toUiTask(task, groupsById) {
     groupId: task.group_id,
     group: group?.name || NO_GROUP,
     permissions: task.my_permissions || [],
+    risk,                                   // step 13: my risk of being late (only on my tasks)
   };
 }
 
@@ -77,6 +78,7 @@ export default function App() {
   const [projectTags, setProjectTags] = useState([]);
   const [recs, setRecs] = useState(null);          // step 12: {items, has_profile}
   const [mySkills, setMySkills] = useState(null);  // step 12: my own skill profile
+  const [risks, setRisks] = useState({});          // step 13: {task_id: risk} — my tasks only
   // The backend has no fields for these, so they stay in this browser only.
   const [groupColors, setGroupColors] = useState(() => readLocal('crewsy_group_colors', {}));
   const [projectNotes, setProjectNotes] = useState(() => readLocal('crewsy_project_descriptions', {}));
@@ -191,7 +193,7 @@ export default function App() {
 
   const groupsById = useMemo(() => Object.fromEntries(rawGroups.map((group) => [group.id, group])), [rawGroups]);
   const projectGroups = useMemo(() => rawGroups.map((group) => ({ ...group, color: groupColors[group.id] })), [rawGroups, groupColors]);
-  const projectTasks = useMemo(() => rawTasks.map((task) => toUiTask(task, groupsById)), [rawTasks, groupsById]);
+  const projectTasks = useMemo(() => rawTasks.map((task) => toUiTask(task, groupsById, risks[task.id])), [rawTasks, groupsById, risks]);
   const recsUi = useMemo(() => recs && {
     ...recs, items: recs.items.map((item) => ({ ...item, task: toUiTask(item.task, groupsById) })),
   }, [recs, groupsById]);
@@ -218,7 +220,7 @@ export default function App() {
   }, [page, search, projectTasks]);
 
   // Another project -> do not show the previous project's recommendations while loading.
-  useEffect(() => { setRecs(null); setMySkills(null); }, [activeId]);
+  useEffect(() => { setRecs(null); setMySkills(null); setRisks({}); }, [activeId]);
 
   // Recommendations live on the overview page; reload them when tasks change.
   useEffect(() => {
@@ -229,6 +231,16 @@ export default function App() {
       .catch((error) => { if (!cancelled) { setRecs({ items: [], has_profile: false, error: error.message }); } });
     return () => { cancelled = true; };
   }, [authenticated, activeId, page, rawTasks]);
+
+  // Step 13: "risk of being late" badges on my tasks (board and overview); reload when tasks change.
+  useEffect(() => {
+    if (!authenticated || !activeId) return;
+    let cancelled = false;
+    recommendationsApi.risks(activeId)
+      .then((data) => { if (!cancelled) setRisks(Object.fromEntries(data.items.map((item) => [item.task_id, item]))); })
+      .catch((error) => console.error(error));
+    return () => { cancelled = true; };
+  }, [authenticated, activeId, rawTasks]);
 
   if (!authenticated) {
     return <AuthPage onAuthenticated={(nextUser) => { setUser(nextUser); setAuthenticated(true); }} />;
@@ -443,7 +455,7 @@ export default function App() {
         initialTask={taskDialog?.task} initialMode={taskDialog?.mode || 'create'} initialStatus={taskDialog?.status || 'todo'}
         initialGroup={taskDialog?.groupName || activeGroup?.name || ''} lockGroup={Boolean(activeGroup)}
         groupOptions={groupOptions} members={projectMembers} tagSuggestions={tagSuggestions} onClose={() => setTaskDialog(null)} onSave={saveTask} onChangeStatus={moveTask}
-        onLoadComments={loadComments} onAddComment={addComment} onDeleteComment={deleteComment} canDeleteComment={canDeleteComment} />
+        onLoadComments={loadComments} onLoadEstimate={tasksApi.estimate} onAddComment={addComment} onDeleteComment={deleteComment} canDeleteComment={canDeleteComment} />
       {manageGroupId && <GroupManageModal key={manageGroupId} groupId={manageGroupId} projectMembers={projectMembers} available={permissionCatalog.group}
         currentUserId={user?.id} inviteLink={inviteLink} onClose={() => setManageGroupId(null)} onChanged={refreshProject} />}
       {accountOpen && <AccountModal account={account} user={user} projectName={project?.name} projectRole={projectInfo?.my_role}

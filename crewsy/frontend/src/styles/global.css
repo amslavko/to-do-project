@@ -1009,3 +1009,16 @@ select.detail-status { cursor: pointer; width: auto; height: auto; padding: 3px 
 .skill-speed.fast { color: var(--green); }
 .skill-speed.slow { color: var(--muted); }
 .skill-speed.even { color: var(--muted); font-weight: 500; }
+
+/* Time forecast and risk of delay (step 13) */
+.task-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+.risk-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 20px;
+  color: var(--yellow); background: #d2992218; border: 1px solid #d2992255; white-space: nowrap; }
+.risk-badge.overdue { color: var(--red); background: #f8514918; border-color: #f8514955; }
+.rec-estimate { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.forecast-main { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.forecast-main span { color: var(--muted); font-size: 12px; }
+.forecast-risk { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.forecast-risk.medium, .forecast-risk.high { color: var(--yellow); font-weight: 600; }
+.forecast-risk.overdue { color: var(--red); font-weight: 600; }
+.forecast .recs-hint { margin-top: 6px; }

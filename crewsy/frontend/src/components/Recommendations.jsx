@@ -2,6 +2,7 @@ import { Sparkles, Gauge } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { has } from '../permissions';
 import { TagList } from './TagInput';
+import { EstimateText } from './Forecast';
 
 // Fill "{n}"-style placeholders after translating the template.
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
@@ -29,12 +30,13 @@ export function RecommendationsPanel({ data, onOpenTask, onTakeTask }) {
     <div className="panel recs-panel">
       <div className="panel-head"><div><h2>{t('Polecane dla Ciebie')}</h2><span>{t('Wolne zadania dobrane do Twojej historii')}</span></div><Sparkles size={18} /></div>
       {data && !data.has_profile && items.length > 0 && <p className="recs-hint">{t('Zrób kilka zadań z tagami — wtedy rekomendacje dopasują się do Ciebie.')}</p>}
-      {items.map(({ task, reason }) => {
+      {items.map(({ task, reason, predicted_hours: hours }) => {
         const canTake = ['task.complete', 'task.edit', 'task.assign'].some((permission) => has(task.permissions, permission));
         return <div className={`rec-item rec-${reason.kind}`} key={task.id}>
           <button type="button" className="rec-main" onClick={() => onOpenTask(task)}>
             <strong>{content(task.title)}</strong>
             <span className="rec-reason"><ReasonText reason={reason} /></span>
+            <EstimateText hours={hours} />
             <TagList tags={task.tags} limit={4} />
           </button>
           {canTake && <button type="button" className="btn secondary rec-take" onClick={() => onTakeTask(task.id)}>{t('Biorę')}</button>}

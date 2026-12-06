@@ -125,6 +125,7 @@ export const tasks = {
   get: (id) => api.get(`/tasks/${id}`),
   history: (id) => api.get(`/tasks/${id}/history`),
   take: (id) => api.post(`/tasks/${id}/take`),
+  estimate: (id) => api.get(`/tasks/${id}/estimate`),   // step 13: how long it takes ME
   create: (projectId, body) => api.post(`/projects/${projectId}/tasks`, body),
   update: (id, body) => api.patch(`/tasks/${id}`, body),
   status: (id, status) => api.patch(`/tasks/${id}/status`, { status }),
@@ -143,4 +144,5 @@ export const comments = {
 export const recommendations = {
   list: (projectId, limit = 5) => api.get(`/projects/${projectId}/recommendations?limit=${limit}`),
   mySkills: (projectId) => api.get(`/projects/${projectId}/me/skills`),
+  risks: (projectId) => api.get(`/projects/${projectId}/risks`),   // step 13: risk of being late, my tasks only
 };

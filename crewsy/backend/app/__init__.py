@@ -72,6 +72,9 @@ def create_app():
     app.register_blueprint(recommendations_bp, url_prefix='/api')  # /api/projects/.../recommendations, .../me/skills
     app.register_blueprint(comments_bp, url_prefix='/api') # <- Тип 2: убрать "# " (/api/tasks/.../comments, /api/comments/...)
 
+    from app.cli import ml_cli          # шаг 13: flask ml train
+    app.cli.add_command(ml_cli)
+
     @app.route('/api/openapi.yaml')
     def serve_openapi():
         api_dir = os.path.join(

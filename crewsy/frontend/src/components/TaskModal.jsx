@@ -3,6 +3,7 @@ import { CalendarDays, Pencil, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { has } from '../permissions';
 import TagInput, { TagList, addTags } from './TagInput';
+import { TaskForecast } from './Forecast';
 
 const NO_GROUP = 'General';
 
@@ -63,7 +64,7 @@ function TaskComments({ taskId, onLoad, onAdd, onDelete, canDelete }) {
 
 export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo', initialTask = null, initialMode = 'create', initialGroup = '', lockGroup = false, members = [],
   groupOptions = { create: { groups: [], noGroup: true }, edit: { groups: [], noGroup: true } }, tagSuggestions = [],
-  onLoadComments, onAddComment, onDeleteComment, canDeleteComment, onChangeStatus }) {
+  onLoadComments, onLoadEstimate, onAddComment, onDeleteComment, canDeleteComment, onChangeStatus }) {
   const { t, content, locale } = useLanguage();
   const [mode, setMode] = useState(initialMode);
   const [title, setTitle] = useState('');
@@ -132,6 +133,7 @@ export default function TaskModal({ open, onClose, onSave, initialStatus = 'todo
               : <span className="avatar small">—</span>}</span>
               <span><small>{t(initialTask.assigneeIds?.length > 1 ? 'Wykonawcy' : 'Osoba odpowiedzialna')}</small><strong>{assignedName || t('Nie przypisano')}</strong></span></div>
           </div>
+          <TaskForecast taskId={initialTask.id} status={initialTask.status} onLoad={onLoadEstimate} />
           <TaskComments taskId={initialTask.id} onLoad={onLoadComments} onAdd={has(taskPerms, 'comment.write') ? onAddComment : null} onDelete={onDeleteComment} canDelete={canDeleteComment} />
           <div className="modal-actions"><button type="button" className="btn secondary" onClick={onClose}>{t('Zamknij')}</button>
             {canEdit && <button type="button" className="btn primary" onClick={() => setMode('edit')}><Pencil size={15} /> {t('Edytuj')}</button>}</div>

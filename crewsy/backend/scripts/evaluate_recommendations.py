@@ -11,6 +11,8 @@
      ранжируем ВСЕ задачи его группы из последних 20% и смотрим, попали ли в топ-10 те,
      которые он действительно взял и сделал быстрее медианы команды.
      Сравниваем со случайным порядком, «сначала срочные» и «сначала знакомые теги».
+     Шаг 13: вариант, где совпадение навыков считает модель времени — насколько быстрее
+     «обычного участника» (без истории) человек сделает задачу по прогнозу.
 """
 import json
 import math
@@ -24,6 +26,7 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app, db  # noqa: E402
+from app.ml import model as time_model  # noqa: E402
 from app.ml import skills as skills_module  # noqa: E402
 from app.ml.features import work_records  # noqa: E402
 from app.ml.recommend import URGENCY_WEIGHT, score_task, urgency  # noqa: E402
@@ -98,6 +101,9 @@ def ranking_eval(records, tasks_by_id, seed=7):
     train = [r for r in records if r["done_at"] < cutoff]
     test = [r for r in records if r["started_at"] >= cutoff]
     profiles, _ = skills_module.build_profiles(train, now=cutoff)
+    # модель времени (шаг 13), обученная только на обучающей части
+    _, _, history = time_model.training_rows(train)
+    predictor = time_model.Predictor(history, time_model.fit(train))
 
     # «быстрее медианы команды» — по медианам тегов на обучающей части
     by_tag = defaultdict(list)
@@ -134,9 +140,17 @@ def ranking_eval(records, tasks_by_id, seed=7):
             return sorted(candidates, key=lambda tid: (-key(tid), tid))
 
         task = lambda tid: tasks_by_id[tid]  # noqa: E731
+        order = sorted(candidates)
+        rows = [(user_id, candidates[tid], task(tid).priority, 0) for tid in order]
+        mine = predictor.predict_log(rows)
+        typical = predictor.predict_log([(None, tags, priority, 0) for _, tags, priority, _ in rows])
+        model_match = {tid: float(t - m) for tid, t, m in zip(order, typical, mine)}
         rankings = {
             "наши рекомендации (навык + опыт)": by(lambda tid: score_task(task(tid), candidates[tid], profile, cutoff)[0]
                                                    - URGENCY_WEIGHT * urgency(task(tid), cutoff)),
+            "модель времени + опыт (шаг 13)": by(lambda tid: score_task(task(tid), candidates[tid], profile, cutoff,
+                                                                     model_match[tid])[0]
+                                                 - URGENCY_WEIGHT * urgency(task(tid), cutoff)),
             "сначала знакомые теги (только опыт)": by(lambda tid: sum(profile.get(t, {}).get("tasks", 0)
                                                                      for t in candidates[tid])),
             "сначала срочные": by(lambda tid: urgency(task(tid), cutoff)),

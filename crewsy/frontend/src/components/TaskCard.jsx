@@ -2,6 +2,7 @@ import { CalendarDays, MessageSquare, Pencil, Trash2 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { has } from '../permissions';
 import { TagList } from './TagInput';
+import { RiskBadge } from './Forecast';
 
 const colors = { critical: 'red', high: 'red', medium: 'yellow', low: 'green' };
 
@@ -14,7 +15,7 @@ export default function TaskCard({ task, onOpen, onEdit, onDelete }) {
   const canMove = canEdit || has(task.permissions, 'task.complete');
   return (
     <article className={canMove ? 'task-card' : 'task-card locked'} draggable={canMove} onDragStart={(event) => event.dataTransfer.setData('task', task.id)}>
-      <div className="task-top"><span className={`priority ${colors[task.priority] || 'yellow'}`}>{priority}</span>
+      <div className="task-top"><div className="task-badges"><span className={`priority ${colors[task.priority] || 'yellow'}`}>{priority}</span><RiskBadge task={task} /></div>
         <div className="task-actions">
           {canEdit && <button type="button" className="ghost" onClick={() => onEdit(task)} aria-label={t('Edytuj zadanie')} title={t('Edytuj zadanie')}><Pencil size={15} /></button>}
           {canDelete && <button type="button" className="ghost danger-ghost" onClick={() => onDelete(task.id)} aria-label={t('Usuń')} title={t('Usuń')}><Trash2 size={15} /></button>}

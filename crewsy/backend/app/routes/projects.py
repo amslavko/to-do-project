@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import db
 from app.api_utils import ApiError, load_json, clean_name
+from app.ml import model as time_model
 from app.models import (
     Project, ProjectRole, ProjectMember, ProjectInvite,
     Group, GroupMember, Task, TaskAssignee,
@@ -196,6 +197,7 @@ def delete_project(project_id):
     _, project, _ = require_project_permission(project_id, "project.delete")
     db.session.delete(project)
     db.session.commit()
+    time_model.forget(project_id)          # шаг 13: модель времени проекта больше не нужна
     return jsonify({"deleted": True})
 
 

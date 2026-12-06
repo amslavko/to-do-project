@@ -50,8 +50,10 @@ def urgency(task, now):
     return value
 
 
-def score_task(task, tags, profile, now):
-    """(score, reason) задачи для человека с профилем profile ({tag: {...}} или {})."""
+def score_task(task, tags, profile, now, model_match=None):
+    """(score, reason) задачи для человека с профилем profile ({tag: {...}} или {}).
+    model_match — совпадение по модели времени (шаг 13): насколько быстрее «обычного» человек
+    сделает эту задачу, в логарифмах. Если задано — заменяет совпадение по профилю."""
     match, experience, best = 0.0, 0.0, None
     if tags:
         matches = []
@@ -65,6 +67,8 @@ def score_task(task, tags, profile, now):
                     best = (value, tag, cell)
         match = sum(matches) / len(matches)
         experience /= len(tags)
+    if model_match is not None:
+        match = model_match
     urgent = urgency(task, now)
     score = match + 0.25 * experience + URGENCY_WEIGHT * urgent
 

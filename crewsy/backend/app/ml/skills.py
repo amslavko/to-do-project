@@ -101,7 +101,7 @@ def build_profiles(records, now=None):
     return profiles, team
 
 
-def _signature(project_id):
+def project_signature(project_id):
     """Меняется, когда в проекте меняется история статусов, задачи, исполнители или теги,
     а также раз в день (старые задачи постепенно весят меньше)."""
     def count(model, column):
@@ -119,7 +119,7 @@ def _signature(project_id):
 def project_profiles(project_id):
     """Профили всех людей проекта (с кэшем). Возвращает (profiles, team)."""
     key = str(project_id)
-    signature = _signature(project_id)
+    signature = project_signature(project_id)
     with _cache_lock:
         cached = _cache.get(key)
         if cached and cached[0] == signature:
