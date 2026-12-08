@@ -30,12 +30,13 @@ from sqlalchemy.orm import selectinload
 from app import db
 from app.api_utils import ApiError, load_json, int_arg
 from app.ml.impressions import mark_taken
+from app.ml.tagging import forget as forget_tagging
 from app.models import (
     Group, GroupMember, ProjectMember, Task, TaskAssignee, Comment, Tag, TaskTag, TaskStatusEvent,
 )
 from app.models.base import utcnow
 from app.permissions import (
-    require_project_member, effective_group_permissions, effective_task_permissions,
+    require_project_member, require_project_permission, effective_group_permissions, effective_task_permissions,
     require_task_access, require_task_permission, role_permissions,
 )
 
@@ -588,6 +589,22 @@ def list_tags(project_id):
         .all()
     )
     return jsonify([{"id": str(tag.id), "name": tag.name, "tasks_count": count} for tag, count in rows])
+
+
+@tasks_bp.route('/projects/<uuid:project_id>/tags/<uuid:tag_id>', methods=['DELETE'])
+@jwt_required()
+def delete_tag(project_id, tag_id):
+    """Удаляет ненужный тег из проекта: он снимается со всех задач.
+    Нужно право task.edit на уровне проекта — тег мог стоять на задачах любой группы."""
+    _, project, _ = require_project_permission(project_id, "task.edit")
+    tag = Tag.query.filter_by(id=tag_id, project_id=project.id).first()
+    if tag is None:
+        raise ApiError("Tag not found", 404)
+    removed = TaskTag.query.filter_by(tag_id=tag.id).delete(synchronize_session="fetch")
+    db.session.delete(tag)
+    db.session.commit()
+    forget_tagging(project.id)                   # модель подсказок обучалась и на этом теге
+    return jsonify({"deleted": tag.name, "tasks_updated": removed})
 
 
 # ============================== исполнители ==============================

@@ -206,6 +206,13 @@ const extraEnglish = {
   'Przypisywanie osób': 'Assign people',
   'Zmiana statusu': 'Change status',
   'Komentowanie': 'Comment',
+  'Projekt': 'Project',
+  'Tagi projektu': 'Project tags',
+  'Zarządzaj tagami': 'Manage tags',
+  'Usuń tag': 'Delete tag',
+  'Usunąć tag': 'Delete tag',
+  'Zostanie zdjęty ze wszystkich zadań': 'It will be removed from all tasks',
+  'W projekcie nie ma jeszcze tagów.': 'This project has no tags yet.',
 };
 const contentTranslations = {
   'Set up JWT authentication': 'Skonfiguruj uwierzytelnianie JWT',
@@ -498,6 +505,13 @@ const russian = {
   "w trakcie": "в работе",
   "więcej — otwórz Zadania": "ещё — откройте «Задачи»",
   "Ładowanie...": "Загрузка...",
+  "Projekt": "Проект",
+  "Tagi projektu": "Теги проекта",
+  "Zarządzaj tagami": "Управлять тегами",
+  "Usuń tag": "Удалить тег",
+  "Usunąć tag": "Удалить тег",
+  "Zostanie zdjęty ze wszystkich zadań": "Он будет снят со всех задач",
+  "W projekcie nie ma jeszcze tagów.": "В проекте пока нет тегов.",
 };
 const russianContent = {
   "Set up JWT authentication": "Настроить JWT-аутентификацию",

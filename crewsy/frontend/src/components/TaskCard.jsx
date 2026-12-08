@@ -27,7 +27,7 @@ export default function TaskCard({ task, onOpen, onEdit, onDelete }) {
       <div className="task-meta"><span><CalendarDays size={14} />{due}</span><button type="button" className="ghost comment-count" onClick={() => onOpen(task)} title={t('Komentarze')}><MessageSquare size={14} />{task.comments || 0}</button></div>
       <div className="task-bottom">
         <div className="assignees">{(task.assignees || []).map((value, index) => <span className="avatar small" key={value + index}>{value}</span>)}</div>
-        <span className="group-tag">{content(task.group || 'General')}</span>
+        <span className="group-tag" title={content(task.group || 'General')}>{content(task.group || 'General')}</span>
       </div>
     </article>
   );

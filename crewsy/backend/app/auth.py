@@ -16,11 +16,14 @@ from app.models import User, ProjectMember
 auth_bp = Blueprint('auth', __name__)
 
 
+USERNAME_MAX = 30          # длиннее не помещается в меню и списках участников
+
+
 class RegisterSchema(Schema):
     class Meta:
         unknown = EXCLUDE  # лишние поля в JSON просто игнорируем
 
-    username = fields.Str(required=True, validate=validate.Length(min=3, max=80))
+    username = fields.Str(required=True, validate=validate.Length(min=3, max=USERNAME_MAX))
     email = fields.Email(required=True, validate=validate.Length(max=255))
     password = fields.Str(required=True, validate=validate.Length(min=6, max=128))
 

@@ -40,7 +40,7 @@ export default function AuthPage({ onAuthenticated }) {
         <h1>{registering ? t('Utwórz konto') : t('Witaj ponownie')}</h1>
         <p>{registering ? t('Zarejestruj się, aby zacząć pracę z zespołem.') : t('Zaloguj się, aby wrócić do swoich projektów.')}</p>
         <form onSubmit={submit} className="auth-form">
-          {registering && <label>{t('Nazwa użytkownika')}<input required minLength={3} maxLength={80} autoComplete="username" value={name} onChange={(event) => setName(event.target.value)} placeholder={t('Wpisz swoje imię')} /></label>}
+          {registering && <label>{t('Nazwa użytkownika')}<input required minLength={3} maxLength={30} autoComplete="username" value={name} onChange={(event) => setName(event.target.value)} placeholder={t('Wpisz swoje imię')} /></label>}
           <label>{t('Adres e-mail')}<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" /></label>
           <label>{t('Hasło')}<input required type="password" minLength={6} autoComplete={registering ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t('Co najmniej 6 znaków')} /></label>
           {error && <div className="auth-error" role="alert">{t(error)}</div>}

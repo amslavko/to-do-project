@@ -10,6 +10,7 @@ import GroupsPage from './pages/GroupsPage';
 import AuthPage from './pages/AuthPage';
 import TaskModal from './components/TaskModal';
 import GroupManageModal from './components/GroupManageModal';
+import TagManageModal from './components/TagManageModal';
 import AccountModal from './components/AccountModal';
 import { has } from './permissions';
 import {
@@ -89,6 +90,7 @@ export default function App() {
   const [taskDialog, setTaskDialog] = useState(null);
   const [manageGroupId, setManageGroupId] = useState(null);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const [account, setAccount] = useState(null);
   const [permissionCatalog, setPermissionCatalog] = useState({ project: [], group: [] });
 
@@ -331,6 +333,13 @@ export default function App() {
     } catch (error) { report(error); }
   };
 
+  // A deleted hashtag disappears from every task on the board and from the form hints.
+  const removeTagLocally = (name) => {
+    setProjectTags((items) => items.filter((item) => item !== name));
+    setRawTasks((items) => items.map((task) => (task.tags || []).includes(name)
+      ? { ...task, tags: task.tags.filter((item) => item !== name) } : task));
+  };
+
   const deleteTask = async (id) => {
     try {
       await tasksApi.remove(id);
@@ -439,6 +448,7 @@ export default function App() {
     onCreate={createGroup} onDelete={deleteGroup} onOpen={openGroup} onManage={setManageGroupId} />;
   else content = <ProjectPage tasks={projectTasks} onMoveTask={moveTask} onDeleteTask={deleteTask} onOpenTask={openTask} canCreate={canCreateTask}
     groups={projectGroups} members={projectMembers} search={search} selectedGroup={activeGroup} onManageGroup={setManageGroupId}
+    onManageTags={has(projectPerms, 'task.edit') ? () => setTagsOpen(true) : null}
     onExitGroup={() => { setActiveGroupId(null); setPage('groups'); }} />;
 
   return (
@@ -458,6 +468,7 @@ export default function App() {
         onLoadComments={loadComments} onLoadEstimate={tasksApi.estimate} onSuggestTags={(body) => projectsApi.suggestTags(activeId, body)} onAddComment={addComment} onDeleteComment={deleteComment} canDeleteComment={canDeleteComment} />
       {manageGroupId && <GroupManageModal key={manageGroupId} groupId={manageGroupId} projectMembers={projectMembers} available={permissionCatalog.group}
         currentUserId={user?.id} inviteLink={inviteLink} onClose={() => setManageGroupId(null)} onChanged={refreshProject} />}
+      {tagsOpen && activeId && <TagManageModal projectId={activeId} onClose={() => setTagsOpen(false)} onDeleted={removeTagLocally} />}
       {accountOpen && <AccountModal account={account} user={user} projectName={project?.name} projectRole={projectInfo?.my_role}
         projectPermissions={projectPerms} groups={projectGroups} onClose={() => setAccountOpen(false)} onLogout={() => { setAccountOpen(false); logout(); }} />}
     </Layout>

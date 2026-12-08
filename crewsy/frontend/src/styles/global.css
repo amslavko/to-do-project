@@ -866,7 +866,7 @@ button {
 .activity-copy strong, .activity-copy span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activity-copy strong { color: var(--text); font-size: 12px; }
 .activity-copy span { color: var(--muted); font-size: 11px; }
-.task-card-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.task-card-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.15; max-height: 2.3em; overflow: hidden; }
 .task-detail-modal { width: min(620px, 100%); }
 .task-detail-modal .modal-head { align-items: flex-start; }
 .task-detail-modal .modal-head h2 { margin-top: 5px; line-height: 1.35; }
@@ -967,7 +967,7 @@ select.detail-status { cursor: pointer; width: auto; height: auto; padding: 3px 
 .task-top { gap: 8px; }
 .task-actions { flex-shrink: 0; }
 .group-title { padding-right: 30px; }
-.group-title h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.group-title h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.15; max-height: 2.3em; overflow: hidden; }
 .workspace-caption { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .task-card h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .modal-head { gap: 12px; }
@@ -1033,3 +1033,32 @@ select.detail-status { cursor: pointer; width: auto; height: auto; padding: 3px 
 .auto-tags .muted { display: inline-flex; align-items: center; gap: 4px; }
 .tag-chip.suggestion.auto { color: var(--purple); border-color: #bc8cff55; background: #bc8cff14; }
 .tag-chip.suggestion.auto:hover { background: #bc8cff2e; }
+
+/* Long names: group names made of wide letters, long usernames */
+.page-head > div:first-child { min-width: 0; }
+.page-head h1.long-name { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.15; max-height: 2.3em; overflow: hidden; }
+.page-head .inline-actions { flex-shrink: 0; }
+.page-head .inline-actions .btn { white-space: nowrap; }
+.task-bottom { gap: 8px; min-width: 0; }
+.task-bottom .assignees { flex-shrink: 0; }
+.group-tag { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fixed-group { display: inline-block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-bottom .side-user { min-width: 0; }
+.side-user strong, .side-user span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-head > div:last-child { min-width: 0; }
+.account-head strong { overflow-wrap: anywhere; }
+.person > div:nth-child(2) { min-width: 0; }
+.person strong, .member-row strong { overflow-wrap: anywhere; }
+.task-modal .eyebrow, .modal-head h2 { overflow-wrap: anywhere; }
+.modal-head > div { min-width: 0; }
+
+/* Tag management (deleting unneeded hashtags) */
+.tag-manage-btn { cursor: pointer; }
+.tag-manage-modal { width: min(460px, 100%); }
+.tag-row .tag-name { display: inline-flex; align-items: center; gap: 4px; flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.tag-row .muted { flex-shrink: 0; }
+.member-row > div:nth-child(2) { min-width: 0; }
+.overview-grid > *, .team-grid > *, .task-detail-meta > *, .account-info > * { min-width: 0; overflow-wrap: anywhere; }
+.filters { min-width: 0; flex-wrap: wrap; } .filters select { max-width: 200px; text-overflow: ellipsis; } .toolbar { min-width: 0; }
+.toolbar > .muted { white-space: nowrap; flex-shrink: 0; }
+.modal-head h2.modal-title-wrap { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
